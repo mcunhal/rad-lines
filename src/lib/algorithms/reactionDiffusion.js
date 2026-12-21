@@ -19,7 +19,7 @@ export const RD_PRESETS = {
 let cachedSimKey = '';
 let cachedField = null;
 
-function runGrayScott({ gridW, gridH, feed, kill, steps, seed }) {
+function runGrayScott({ gridW, gridH, feed, kill, steps, seed, safeguard }) {
   const key = `${gridW}x${gridH}:${feed}:${kill}:${steps}:${seed}`;
   if (key === cachedSimKey && cachedField) {
     return cachedField;
@@ -54,8 +54,13 @@ function runGrayScott({ gridW, gridH, feed, kill, steps, seed }) {
   const dU = 1.0;
   const dV = 0.5;
   const dt = 1.0;
+  let completedAll = true;
 
   for (let step = 0; step < steps; step++) {
+    if (safeguard && (step & 31) === 0 && safeguard.shouldStop(true)) {
+      completedAll = false;
+      break;
+    }
     for (let y = 0; y < gridH; y++) {
       const yUp = (y === 0 ? gridH - 1 : y - 1) * gridW;
       const yMid = y * gridW;
@@ -96,28 +101,30 @@ function runGrayScott({ gridW, gridH, feed, kill, steps, seed }) {
     const tmpV = v; v = vNext; vNext = tmpV;
   }
 
-  cachedSimKey = key;
-  cachedField = v;
+  if (completedAll) {
+    cachedSimKey = key;
+    cachedField = v;
+  }
   return v;
 }
 
 export function generateReactionDiffusion(params) {
-  const { width, height, seed, algoConfig } = params;
+  const { width, height, seed, algoConfig, safeguard } = params;
   const cfg = algoConfig || {};
   const preset = RD_PRESETS[cfg.preset] || RD_PRESETS.coral;
 
   const feed = Number.isFinite(Number(cfg.feed)) ? Number(cfg.feed) : preset.feed;
   const kill = Number.isFinite(Number(cfg.kill)) ? Number(cfg.kill) : preset.kill;
-  const steps = Math.max(400, Math.min(4500, Math.floor(Number(cfg.steps) || preset.steps)));
-  const levels = Math.max(1, Math.min(8, Math.floor(Number(cfg.levels) || 3)));
-  const smoothPasses = Math.max(0, Math.min(2, Math.floor(Number(cfg.smoothPasses) ?? 1)));
-  const resolution = Math.max(48, Math.min(128, Math.floor(Number(cfg.resolution) || 88)));
+  const steps = Math.max(100, Math.floor(Number(cfg.steps) || preset.steps));
+  const levels = Math.max(1, Math.min(24, Math.floor(Number(cfg.levels) || 3)));
+  const smoothPasses = Math.max(0, Math.min(4, Math.floor(Number(cfg.smoothPasses) ?? 1)));
+  const resolution = Math.max(32, Math.min(260, Math.floor(Number(cfg.resolution) || 88)));
 
   const aspect = width / Math.max(0.1, height);
-  const gridW = aspect >= 1 ? resolution : Math.max(40, Math.round(resolution * aspect));
-  const gridH = aspect >= 1 ? Math.max(40, Math.round(resolution / aspect)) : resolution;
+  const gridW = aspect >= 1 ? resolution : Math.max(32, Math.round(resolution * aspect));
+  const gridH = aspect >= 1 ? Math.max(32, Math.round(resolution / aspect)) : resolution;
 
-  const field = runGrayScott({ gridW, gridH, feed, kill, steps, seed });
+  const field = runGrayScott({ gridW, gridH, feed, kill, steps, seed, safeguard });
 
   let minV = Infinity;
   let maxV = -Infinity;

@@ -6,7 +6,7 @@
       </div>
       <div class="control-label">
         <div class="control-output">
-          <input :disabled="disabled" type="number" :step="step" :min="min" :max="hardMax !== null ? hardMax : max" :value="value" @change="onTextChange">
+          <input :disabled="disabled" type="number" :step="step" :min="min" :max="hardMax !== null ? hardMax : undefined" :value="value" @change="onTextChange">
         </div>{{ label }}<span v-if="unit" class="ml-1 text-muted">({{ unit }})</span>
       </div>
       <div>
@@ -78,8 +78,10 @@ export default {
         this.$emit('input', this.min)
         return
       }
-      const upper = this.hardMax !== null ? this.hardMax : this.max
-      const clamped = Math.min(upper, Math.max(this.min, num))
+      let clamped = Math.max(this.min, num)
+      if (this.hardMax !== null) {
+        clamped = Math.min(this.hardMax, clamped)
+      }
       this.$emit('input', clamped)
     }
   }

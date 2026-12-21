@@ -1,12 +1,15 @@
 import { generateIterations } from '../generator';
 import { describePenRule } from '../pens';
 import { buildPrettyFormula } from '../prettyFormula';
+import { createSafeguard } from '../safeguard';
+import { generateParameterGrid } from '../parameterGrid';
 import { applyHiddenLineOcclusion } from './occlusion';
 import { generateSuperformula, SUPERFORMULA_PRESETS } from './superformula';
 import { generateHarmonograph, HARMONOGRAPH_PRESETS } from './harmonograph';
 import { generateLSystem, LSYSTEM_PRESETS } from './lsystem';
 import { generateDifferentialGrowth } from './differentialGrowth';
 import { generateFlowField } from './flowField';
+import { generateFlowLines, FLOW_LINES_PRESETS, generateRandomFlowFormula } from './flowLines';
 import { generateAttractor, ATTRACTOR_PRESETS } from './attractor';
 import { generateReactionDiffusion, RD_PRESETS } from './reactionDiffusion';
 import { generateTilings } from './tilings';
@@ -54,6 +57,13 @@ export const ALGORITHMS = [
     shortDesc: 'Divergence-free curl noise, FBM & formula vector-field streamlines.',
     usesRadFormulas: false,
     usesQuantity: true,
+  },
+  {
+    id: 'flow-lines',
+    name: 'Flow Lines (msurguy Vector Formulas)',
+    shortDesc: 'Evenly-spaced Jobard-Lefer streamlines from custom vx(x,y) & vy(x,y) formulas.',
+    usesRadFormulas: false,
+    usesQuantity: false,
   },
   {
     id: 'attractor',
@@ -146,6 +156,17 @@ export function createDefaultAlgoConfigs() {
       minSpacingCm: 0.28,
       angleFormula: 'sin(x * 0.4) * cos(y * 0.4) * 3.14',
     },
+    'flow-lines': {
+      preset: 'classic',
+      xFormula: FLOW_LINES_PRESETS.classic.xFormula,
+      yFormula: FLOW_LINES_PRESETS.classic.yFormula,
+      bound: FLOW_LINES_PRESETS.classic.bound,
+      dSep: FLOW_LINES_PRESETS.classic.dSep,
+      dTestRatio: FLOW_LINES_PRESETS.classic.dTestRatio,
+      timeStep: FLOW_LINES_PRESETS.classic.timeStep,
+      maxSteps: FLOW_LINES_PRESETS.classic.maxSteps,
+      simplification: FLOW_LINES_PRESETS.classic.simplification,
+    },
     attractor: {
       attractorType: 'lorenz',
       a: ATTRACTOR_PRESETS.lorenz.a,
@@ -190,14 +211,22 @@ export {
   SUPERFORMULA_PRESETS,
   HARMONOGRAPH_PRESETS,
   LSYSTEM_PRESETS,
+  FLOW_LINES_PRESETS,
+  generateRandomFlowFormula,
   ATTRACTOR_PRESETS,
   RD_PRESETS,
 };
 
-export function generateArtwork(params) {
-  const { algorithm = 'rad-lines', algoConfigs = {}, occlusionEnabled = false, occlusionOrder = 'firstOnTop' } = params;
+function runSingleArtwork(params) {
+  const {
+    algorithm = 'rad-lines',
+    algoConfigs = {},
+    occlusionEnabled = false,
+    occlusionOrder = 'firstOnTop',
+    safeguard = createSafeguard(),
+  } = params;
   const algoConfig = algoConfigs[algorithm] || {};
-  const payload = { ...params, algoConfig };
+  const payload = { ...params, algoConfig, safeguard };
 
   let result;
   switch (algorithm) {
@@ -215,6 +244,9 @@ export function generateArtwork(params) {
       break;
     case 'flow-field':
       result = generateFlowField(payload);
+      break;
+    case 'flow-lines':
+      result = generateFlowLines(payload);
       break;
     case 'attractor':
       result = generateAttractor(payload);
@@ -267,8 +299,16 @@ export function generateArtwork(params) {
         ...pretty,
         penRule,
       },
+      safeguard: safeguard.getStats(),
     };
   }
 
   return result;
+}
+
+export function generateArtwork(params) {
+  if (params && params.parameterGrid && params.parameterGrid.enabled) {
+    return generateParameterGrid(params, params.parameterGrid, runSingleArtwork);
+  }
+  return runSingleArtwork(params);
 }

@@ -224,6 +224,7 @@ export function generateIterations(params) {
     penMode,
     penStep,
     penFormula,
+    safeguard,
   } = params;
 
   const safeQuantity = Math.max(1, Math.floor(Number(quantity) || 1));
@@ -269,6 +270,7 @@ export function generateIterations(params) {
   const items = [];
 
   for (let i = 0; i < safeQuantity; i++) {
+    if (safeguard && safeguard.shouldStop()) break;
     const t = safeQuantity <= 1 ? 0 : i / (safeQuantity - 1);
     const scope = {
       i,
@@ -342,6 +344,10 @@ export function generateIterations(params) {
     }
 
     const pathD = points.length > 0 ? pathGen(points) || '' : '';
+    if (safeguard) {
+      if (!safeguard.addItem()) break;
+      if (!safeguard.addVertices(points.length)) break;
+    }
 
     items.push({
       i,

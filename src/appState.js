@@ -2,6 +2,7 @@ import queryState from 'query-state';
 import { detectPreset, parseStrokeWidthToMm } from './lib/paperSizes';
 import { PEN_PALETTE_PRESETS } from './lib/pens';
 import { createDefaultAlgoConfigs } from './lib/algorithms';
+import { createDefaultGridConfig } from './lib/parameterGrid';
 
 export const qs = queryState({}, { useSearch: true });
 
@@ -55,6 +56,10 @@ const detectedPaper = detectPreset(initialWidthCm, initialHeightCm);
 export const appState = {
   algorithm: currentStateFromQuery.alg || 'rad-lines',
   algoConfigs: createDefaultAlgoConfigs(),
+  parameterGrid: {
+    ...createDefaultGridConfig(),
+    enabled: Boolean(currentStateFromQuery.grid) || false,
+  },
   occlusion: {
     enabled: Boolean(currentStateFromQuery.occ) || false,
     order: currentStateFromQuery.occOrder || 'firstOnTop',

@@ -83,8 +83,7 @@ export const LSYSTEM_PRESETS = {
   },
 };
 
-const MAX_STRING_LEN = 120000;
-const MAX_SEGMENTS = 28000;
+const MAX_STRING_LEN = 600000;
 
 function parseRules(rulesText) {
   const map = {};
@@ -102,14 +101,16 @@ function parseRules(rulesText) {
   return map;
 }
 
-function expandLSystem(axiom, rulesMap, depth) {
+function expandLSystem(axiom, rulesMap, depth, safeguard) {
   let str = String(axiom || 'F');
   for (let d = 0; d < depth; d++) {
+    if (safeguard && safeguard.shouldStop()) break;
     let next = '';
     for (let i = 0; i < str.length; i++) {
       const ch = str[i];
       next += rulesMap[ch] !== undefined ? rulesMap[ch] : ch;
       if (next.length > MAX_STRING_LEN) {
+        if (safeguard) safeguard.addVertices(safeguard.maxVertices);
         return next.slice(0, MAX_STRING_LEN);
       }
     }
@@ -118,7 +119,7 @@ function expandLSystem(axiom, rulesMap, depth) {
   return str;
 }
 
-function interpretTurtle(str, angleDeg, startAngleDeg, drawSymbols = 'FGAB') {
+function interpretTurtle(str, angleDeg, startAngleDeg, drawSymbols = 'FGAB', safeguard) {
   const stepAngle = degToRad(angleDeg);
   let x = 0;
   let y = 0;
@@ -127,16 +128,14 @@ function interpretTurtle(str, angleDeg, startAngleDeg, drawSymbols = 'FGAB') {
   const stack = [];
   const polylines = [];
   let active = [[x, y]];
-  let segCount = 0;
 
   for (let i = 0; i < str.length; i++) {
     const ch = str[i];
     if (drawSymbols.indexOf(ch) !== -1) {
+      if (safeguard && !safeguard.addVertices(1)) break;
       x += Math.cos(heading);
       y += Math.sin(heading);
       active.push([x, y]);
-      segCount += 1;
-      if (segCount >= MAX_SEGMENTS) break;
     } else if (ch === 'f') {
       if (active.length > 1) polylines.push(active);
       x += Math.cos(heading);
@@ -167,14 +166,14 @@ function interpretTurtle(str, angleDeg, startAngleDeg, drawSymbols = 'FGAB') {
 }
 
 export function generateLSystem(params) {
-  const { width, height, quantity, algoConfig } = params;
+  const { width, height, quantity, algoConfig, safeguard } = params;
   const cfg = algoConfig || {};
   const preset = LSYSTEM_PRESETS[cfg.preset] || LSYSTEM_PRESETS.hilbert;
 
   const axiom = cfg.axiom !== undefined && cfg.axiom !== '' ? cfg.axiom : preset.axiom;
   const rulesText = cfg.rules !== undefined && cfg.rules !== '' ? cfg.rules : preset.rules;
   const angle = Number.isFinite(Number(cfg.angle)) ? Number(cfg.angle) : preset.angle;
-  const depth = Math.max(1, Math.min(13, Math.floor(Number(cfg.depth) || preset.depth)));
+  const depth = Math.max(1, Math.floor(Number(cfg.depth) || preset.depth));
   const startAngle = Number.isFinite(Number(cfg.startAngle)) ? Number(cfg.startAngle) : (preset.startAngle || 0);
   const drawSymbols = cfg.drawSymbols || preset.drawSymbols || 'FGAB';
   const renderMode = cfg.renderMode || 'chunks'; // 'chunks' | 'generations'
@@ -183,11 +182,10 @@ export function generateLSystem(params) {
   const rawShapes = [];
 
   if (renderMode === 'generations') {
-    // Plot every generation 1..depth on the same sheet (each generation is an iteration/pen!)
-    const genDepth = Math.min(depth, 7);
-    for (let d = 1; d <= genDepth; d++) {
-      const expanded = expandLSystem(axiom, rulesMap, d);
-      const rawPolys = interpretTurtle(expanded, angle, startAngle, drawSymbols);
+    for (let d = 1; d <= depth; d++) {
+      if (safeguard && safeguard.shouldStop()) break;
+      const expanded = expandLSystem(axiom, rulesMap, d, safeguard);
+      const rawPolys = interpretTurtle(expanded, angle, startAngle, drawSymbols, safeguard);
       const fitted = fitPolylinesToPaper(rawPolys, width, height, 0.08);
       const allPts = fitted.flat();
       const stats = polylineStats(allPts);
@@ -212,12 +210,11 @@ export function generateLSystem(params) {
       });
     }
   } else {
-    // Single target depth split across `quantity` chunks for step-by-step playback & multi-pen
-    const expanded = expandLSystem(axiom, rulesMap, depth);
-    const rawPolys = interpretTurtle(expanded, angle, startAngle, drawSymbols);
+    const expanded = expandLSystem(axiom, rulesMap, depth, safeguard);
+    const rawPolys = interpretTurtle(expanded, angle, startAngle, drawSymbols, safeguard);
     const fitted = fitPolylinesToPaper(rawPolys, width, height, 0.08);
 
-    const safeQty = Math.max(1, Math.min(300, Math.floor(Number(quantity) || 25)));
+    const safeQty = Math.max(1, Math.floor(Number(quantity) || 25));
 
     // Flatten into individual segments with continuity markers so branching L-systems split cleanly
     const flatSegments = [];

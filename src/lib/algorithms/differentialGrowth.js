@@ -8,17 +8,17 @@ import {
 } from './helpers';
 
 export function generateDifferentialGrowth(params) {
-  const { width, height, quantity, seed, minRadius, algoConfig } = params;
+  const { width, height, quantity, seed, minRadius, algoConfig, safeguard } = params;
   const cfg = algoConfig || {};
 
-  const safeQty = Math.max(1, Math.min(120, Math.floor(Number(quantity) || 20)));
-  const stepsPerContour = Math.max(1, Math.min(20, Math.floor(Number(cfg.stepsPerContour) || 5)));
-  const repulsionRadius = Math.max(0.2, Math.min(6, Number(cfg.repulsionRadius) || 1.1));
-  const maxEdgeLen = Math.max(0.15, Math.min(3, Number(cfg.maxEdgeLen) || 0.45));
-  const growthForce = Math.max(0.05, Math.min(1.5, Number(cfg.growthForce) || 0.32));
-  const noiseStrength = Math.max(0, Math.min(1, Number(cfg.noiseStrength) || 0.25));
-  const initialNodes = Math.max(12, Math.min(120, Math.floor(Number(cfg.initialNodes) || 36)));
-  const maxNodes = 950; // Safety cap for smooth interactive performance
+  const safeQty = Math.max(1, Math.floor(Number(quantity) || 20));
+  const stepsPerContour = Math.max(1, Math.floor(Number(cfg.stepsPerContour) || 5));
+  const repulsionRadius = Math.max(0.1, Number(cfg.repulsionRadius) || 1.1);
+  const maxEdgeLen = Math.max(0.08, Number(cfg.maxEdgeLen) || 0.45);
+  const growthForce = Math.max(0.02, Number(cfg.growthForce) || 0.32);
+  const noiseStrength = Math.max(0, Number(cfg.noiseStrength) || 0.25);
+  const initialNodes = Math.max(8, Math.floor(Number(cfg.initialNodes) || 36));
+  const maxNodes = 4000; // Per-ring cap; overall vertices & time guarded by safeguard
 
   const rand = mulberry32(seed || 10);
   const { noise2D } = createNoise2D((seed || 10) + 137);
@@ -71,7 +71,9 @@ export function generateDifferentialGrowth(params) {
   recordSnapshot();
 
   for (let contour = 1; contour < safeQty; contour++) {
+    if (safeguard && safeguard.shouldStop(true)) break;
     for (let step = 0; step < stepsPerContour; step++) {
+      if (safeguard && safeguard.shouldStop()) break;
       const n = nodes.length;
       const fx = new Float64Array(n);
       const fy = new Float64Array(n);
@@ -162,6 +164,7 @@ export function generateDifferentialGrowth(params) {
       }
     }
 
+    if (safeguard && (!safeguard.addItem() || !safeguard.addVertices(nodes.length * 2))) break;
     recordSnapshot();
   }
 

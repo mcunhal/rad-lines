@@ -91,11 +91,12 @@ export function generateSuperformula(params) {
     xPositionFormula,
     yPositionFormula,
     algoConfig,
+    safeguard,
   } = params;
 
   const cfg = algoConfig || {};
   const mode = cfg.mode || 'superformula';
-  const samples = Math.max(6, Math.min(600, Math.floor(Number(cfg.samples) || 220)));
+  const samples = Math.max(6, Math.floor(Number(cfg.samples) || 220));
   const a = Number(cfg.a) || 1;
   const b = Number(cfg.b) || 1;
   const roseP = Math.max(1, Math.floor(Number(cfg.roseP) || 5));
@@ -112,6 +113,7 @@ export function generateSuperformula(params) {
   const n3FormulaStr = cfg.n3Formula !== undefined ? String(cfg.n3Formula) : '1.7';
 
   for (let i = 0; i < safeQty; i++) {
+    if (safeguard && safeguard.shouldStop()) break;
     const t = safeQty <= 1 ? 0 : i / (safeQty - 1);
     const scope = { i, n: safeQty, t, w: width, h: height, cx: width / 2, cy: height / 2 };
 
@@ -131,7 +133,8 @@ export function generateSuperformula(params) {
     if (mode === 'rose') {
       const k = roseP / roseQ;
       const totalTheta = Math.PI * 2 * roseQ;
-      const roseSamples = Math.min(720, Math.max(samples, roseQ * 60));
+      const roseSamples = Math.max(samples, roseQ * 60);
+      if (safeguard && (!safeguard.addItem() || !safeguard.addVertices(roseSamples))) break;
       for (let s = 0; s < roseSamples; s++) {
         const theta = (totalTheta * s) / roseSamples;
         const rNorm = Math.cos(k * theta) + roseOffset;
@@ -140,6 +143,7 @@ export function generateSuperformula(params) {
         points.push([cx + r * Math.cos(ang), cy + r * Math.sin(ang)]);
       }
     } else {
+      if (safeguard && (!safeguard.addItem() || !safeguard.addVertices(samples))) break;
       mVal = evalSafe(mFormulaStr, scope, 6);
       n1Val = evalSafe(n1FormulaStr, scope, 1);
       n2Val = evalSafe(n2FormulaStr, scope, 1.7);

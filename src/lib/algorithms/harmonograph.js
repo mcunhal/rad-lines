@@ -46,18 +46,26 @@ export const HARMONOGRAPH_PRESETS = {
 };
 
 export function generateHarmonograph(params) {
-  const { width, height, quantity, algoConfig } = params;
+  const { width, height, quantity, algoConfig, safeguard } = params;
   const cfg = algoConfig || {};
   const mode = cfg.mode || 'harmonograph';
-  const safeQty = Math.max(1, Math.min(300, Math.floor(Number(quantity) || 32)));
-  const turns = Math.max(2, Math.min(150, Number(cfg.turns) || 45));
-  const damping = Math.max(0, Math.min(0.1, Number(cfg.damping) || 0.008));
+  const safeQty = Math.max(1, Math.floor(Number(quantity) || 32));
+  const turns = Math.max(1, Number(cfg.turns) || 45);
+  const damping = Math.max(0, Number(cfg.damping) || 0.008);
 
   const cxPaper = width / 2;
   const cyPaper = height / 2;
   const maxAmp = Math.min(width, height) * 0.42;
 
-  const totalSamples = Math.min(14000, Math.max(1200, Math.round(turns * 140)));
+  const requestedSamples = Math.max(1200, Math.round(turns * 140));
+  const maxVertsAllowed = safeguard ? safeguard.maxVertices : 250000;
+  let totalSamples = requestedSamples;
+  if (totalSamples > maxVertsAllowed) {
+    totalSamples = maxVertsAllowed;
+    if (safeguard) safeguard.addVertices(maxVertsAllowed);
+  } else if (safeguard) {
+    safeguard.addVertices(totalSamples);
+  }
   const tMax = turns * Math.PI * 2;
 
   const allPts = new Array(totalSamples + 1);

@@ -111,8 +111,8 @@
         <slider label="Pen Offset d" :min="0.1" :max="12" :step="0.1" v-model.number="cfg.d" />
       </template>
 
-      <slider label="Turns" :min="2" :max="120" :hard-max="200" :step="1" v-model.number="cfg.turns" />
-      <slider label="Damping" :min="0" :max="0.05" :hard-max="0.1" :step="0.001" v-model.number="cfg.damping" />
+      <slider label="Turns" :min="1" :max="200" :step="1" v-model.number="cfg.turns" />
+      <slider label="Damping" :min="0" :max="0.05" :step="0.001" v-model.number="cfg.damping" />
     </template>
 
     <!-- 4. L-Systems & Space-Filling Fractals -->
@@ -136,7 +136,7 @@
         v-model="cfg.renderMode"
         :options="lsystemModeOptions"
       />
-      <slider label="Depth (Iterations)" :min="1" :max="12" :step="1" v-model.number="cfg.depth" />
+      <slider label="Recursion Depth" :min="1" :max="14" :step="1" v-model.number="cfg.depth" />
       <slider label="Turn Angle" unit="°" :min="5" :max="180" :step="1" v-model.number="cfg.angle" />
       <slider label="Start Angle" unit="°" :min="-180" :max="180" :step="5" v-model.number="cfg.startAngle" />
       <text-input label="Axiom" v-model="cfg.axiom" />
@@ -175,12 +175,41 @@
         v-model="cfg.angleFormula"
       />
       <template v-else>
-        <slider label="Noise Scale" :min="0.02" :max="0.8" :hard-max="2" :step="0.01" v-model.number="cfg.noiseScale" />
-        <slider label="Octaves" :min="1" :max="5" :step="1" v-model.number="cfg.octaves" />
+        <slider label="Noise Scale" :min="0.01" :max="0.8" :step="0.01" v-model.number="cfg.noiseScale" />
+        <slider label="Octaves" :min="1" :max="6" :step="1" v-model.number="cfg.octaves" />
       </template>
-      <slider label="Min Spacing" unit="cm" :min="0" :max="2" :hard-max="5" :step="0.02" v-model.number="cfg.minSpacingCm" />
-      <slider label="Step Size" unit="cm" :min="0.05" :max="1" :step="0.02" v-model.number="cfg.stepSizeCm" />
-      <slider label="Max Steps" :min="10" :max="250" :step="5" v-model.number="cfg.maxSteps" />
+      <slider label="Min Spacing" unit="cm" :min="0" :max="2" :step="0.02" v-model.number="cfg.minSpacingCm" />
+      <slider label="Step Size" unit="cm" :min="0.02" :max="1" :step="0.02" v-model.number="cfg.stepSizeCm" />
+      <slider label="Max Steps" :min="10" :max="600" :step="10" v-model.number="cfg.maxSteps" />
+    </template>
+
+    <!-- 6b. Flow Lines (msurguy Vector Field Formulas) -->
+    <template v-if="algorithm === 'flow-lines'">
+      <div class="sidebar-control algo-section">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="algo-sub-header mb-0">Flow Lines Presets</span>
+          <button type="button" class="btn-rand-fn" @click="randomizeFlowLines">Randomize f(x,y)</button>
+        </div>
+        <div class="chip-row">
+          <button
+            v-for="(p, key) in flowLinesPresets"
+            :key="key"
+            type="button"
+            class="chip-btn"
+            :class="{ active: cfg.preset === key }"
+            @click="applyFlowLinesPreset(key)"
+          >{{ p.label }}</button>
+        </div>
+      </div>
+
+      <text-input label="vx(x, y) Formula" :error="errors.x || ''" v-model="cfg.xFormula" />
+      <text-input label="vy(x, y) Formula" :error="errors.y || ''" v-model="cfg.yFormula" />
+      <slider label="Domain Extent" :min="1" :max="15" :step="0.5" v-model.number="cfg.bound" />
+      <slider label="Separation (dSep)" :min="0.06" :max="1.8" :step="0.02" v-model.number="cfg.dSep" />
+      <slider label="Test Ratio (dTest/dSep)" :min="0.2" :max="0.95" :step="0.05" v-model.number="cfg.dTestRatio" />
+      <slider label="Time Step (dt)" :min="0.01" :max="0.25" :step="0.005" v-model.number="cfg.timeStep" />
+      <slider label="Max Steps / Line" :min="20" :max="1200" :step="20" v-model.number="cfg.maxSteps" />
+      <slider label="Simplification" unit="cm" :min="0" :max="0.25" :step="0.005" v-model.number="cfg.simplification" />
     </template>
 
     <!-- 7. Strange Attractors -->
@@ -240,7 +269,7 @@
         <slider label="3D Pitch" unit="°" :min="-90" :max="90" :step="1" v-model.number="cfg.pitch" />
       </template>
 
-      <slider label="Total Points" :min="300" :max="12000" :step="100" v-model.number="cfg.totalSteps" />
+      <slider label="Total Points" :min="300" :max="30000" :step="250" v-model.number="cfg.totalSteps" />
     </template>
 
     <!-- 8. Reaction-Diffusion -->
@@ -261,10 +290,10 @@
 
       <slider label="Feed Rate (f)" :min="0.01" :max="0.09" :step="0.0005" v-model.number="cfg.feed" />
       <slider label="Kill Rate (k)" :min="0.04" :max="0.075" :step="0.0005" v-model.number="cfg.kill" />
-      <slider label="PDE Steps" :min="400" :max="4500" :step="100" v-model.number="cfg.steps" />
-      <slider label="Isoline Levels" :min="1" :max="8" :step="1" v-model.number="cfg.levels" />
-      <slider label="Grid Resolution" :min="48" :max="128" :step="4" v-model.number="cfg.resolution" />
-      <slider label="Smooth Passes" :min="0" :max="2" :step="1" v-model.number="cfg.smoothPasses" />
+      <slider label="PDE Steps" :min="200" :max="10000" :step="200" v-model.number="cfg.steps" />
+      <slider label="Isoline Levels" :min="1" :max="12" :step="1" v-model.number="cfg.levels" />
+      <slider label="Grid Resolution" :min="40" :max="180" :step="4" v-model.number="cfg.resolution" />
+      <slider label="Smooth Passes" :min="0" :max="3" :step="1" v-model.number="cfg.smoothPasses" />
     </template>
 
     <!-- 9. Truchet, Penrose & Isometric Tilings -->
@@ -276,20 +305,20 @@
       />
 
       <template v-if="cfg.tilingType === 'penrose'">
-        <slider label="Deflation Depth" :min="1" :max="5" :step="1" v-model.number="cfg.subdivisions" />
+        <slider label="Deflation Depth" :min="1" :max="7" :step="1" v-model.number="cfg.subdivisions" />
         <toggle label="Matching-Rule Arcs (Pen 3)" v-model="cfg.showArcs" />
       </template>
 
       <template v-else>
-        <slider label="Grid Columns" :min="3" :max="24" :step="1" v-model.number="cfg.gridSize" />
+        <slider label="Grid Columns" :min="2" :max="40" :step="1" v-model.number="cfg.gridSize" />
         <template v-if="cfg.tilingType === 'multiscale-truchet'">
-          <slider label="Quadtree Depth" :min="1" :max="3" :step="1" v-model.number="cfg.subdivisions" />
-          <slider label="Split Probability" :min="0.1" :max="0.85" :step="0.05" v-model.number="cfg.splitProb" />
+          <slider label="Quadtree Depth" :min="1" :max="5" :step="1" v-model.number="cfg.subdivisions" />
+          <slider label="Split Probability" :min="0.05" :max="0.9" :step="0.05" v-model.number="cfg.splitProb" />
         </template>
         <slider
           :label="cfg.tilingType === 'isometric' ? 'Hatch Lines' : 'Concentric Lines'"
           :min="0"
-          :max="6"
+          :max="10"
           :step="1"
           v-model.number="cfg.concentricArcs"
         />
@@ -308,8 +337,8 @@
         v-model="cfg.distribution"
         :options="voronoiDistOptions"
       />
-      <slider label="Points" :min="12" :max="500" :step="4" v-model.number="cfg.pointCount" />
-      <slider label="Lloyd Iterations" :min="0" :max="12" :step="1" v-model.number="cfg.lloydIterations" />
+      <slider label="Points" :min="10" :max="1200" :step="10" v-model.number="cfg.pointCount" />
+      <slider label="Lloyd Iterations" :min="0" :max="30" :step="1" v-model.number="cfg.lloydIterations" />
       <slider
         v-if="cfg.outputMode === 'voronoi' || cfg.outputMode === 'delaunay'"
         label="Cell Inset"
@@ -346,6 +375,8 @@ import {
   SUPERFORMULA_PRESETS,
   HARMONOGRAPH_PRESETS,
   LSYSTEM_PRESETS,
+  FLOW_LINES_PRESETS,
+  generateRandomFlowFormula,
   ATTRACTOR_PRESETS,
   RD_PRESETS,
 } from '../lib/algorithms';
@@ -361,6 +392,7 @@ export default {
   props: {
     algorithm: { type: String, default: 'rad-lines' },
     algoConfigs: { type: Object, required: true },
+    errors: { type: Object, default: () => ({}) },
     occlusionEnabled: { type: Boolean, default: false },
     occlusionOrder: { type: String, default: 'firstOnTop' },
   },
@@ -370,6 +402,7 @@ export default {
       superformulaPresets: SUPERFORMULA_PRESETS,
       harmonographPresets: HARMONOGRAPH_PRESETS,
       lsystemPresets: LSYSTEM_PRESETS,
+      flowLinesPresets: FLOW_LINES_PRESETS,
       attractorPresets: ATTRACTOR_PRESETS,
       rdPresets: RD_PRESETS,
       occlusionOrderOptions: [
@@ -503,6 +536,16 @@ export default {
         steps: p.steps,
       });
     },
+    applyFlowLinesPreset(key) {
+      const p = FLOW_LINES_PRESETS[key];
+      if (!p) return;
+      Object.assign(this.algoConfigs['flow-lines'], { preset: key, ...p });
+    },
+    randomizeFlowLines() {
+      this.algoConfigs['flow-lines'].preset = '';
+      this.algoConfigs['flow-lines'].xFormula = generateRandomFlowFormula();
+      this.algoConfigs['flow-lines'].yFormula = generateRandomFlowFormula();
+    },
     onImageUpload(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
@@ -602,6 +645,20 @@ export default {
     background: #1c76e1;
     border-color: #2c88f5;
     color: #fff;
+  }
+}
+
+.btn-rand-fn {
+  background: #7c3aed;
+  color: #fff;
+  border: none;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  cursor: pointer;
+  &:hover {
+    background: #6d28d9;
   }
 }
 

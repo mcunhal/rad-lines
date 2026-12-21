@@ -576,13 +576,15 @@
   .control-output input {
     margin-right: 10px;
     height: 20px;
-    width: 45px;
+    width: 66px;
+    padding: 0 4px;
     text-align: right;
     background-color: #1d1d1d;
     color: #d2d2d2;
-    font-size: 14px;
+    font-size: 13px;
     line-height: 20px;
     border: none;
+    border-radius: 2px;
   }
 
   .control-text-input {

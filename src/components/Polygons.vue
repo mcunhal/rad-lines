@@ -38,6 +38,31 @@
       <line x1="0" :y1="height / 2" :x2="width" :y2="height / 2" stroke="rgba(239, 68, 68, 0.3)" :stroke-width="gridMajorStroke" stroke-dasharray="0.4 0.3" />
     </g>
 
+    <!-- Visual-only Parameter Grid axis labels (never exported in plotter SVGs) -->
+    <g v-if="gridLabels" data-editor-only="true" pointer-events="none">
+      <text
+        v-for="(col, ci) in gridLabels.cols"
+        :key="'gl-c-' + ci"
+        :x="col.x"
+        :y="col.y"
+        text-anchor="middle"
+        fill="#475569"
+        :font-size="labelFontSizeCm"
+        font-family="monospace"
+      >{{ col.text }}</text>
+      <text
+        v-for="(row, ri) in gridLabels.rows"
+        :key="'gl-r-' + ri"
+        :x="row.x"
+        :y="row.y"
+        text-anchor="middle"
+        fill="#475569"
+        :font-size="labelFontSizeCm"
+        font-family="monospace"
+        :transform="`rotate(-90 ${row.x} ${row.y})`"
+      >{{ row.text }}</text>
+    </g>
+
     <!-- When Fill is enabled, draw outer-to-inner so smaller filled shapes remain visible -->
     <g
       v-if="fillEnabled"
@@ -98,6 +123,7 @@ export default {
     paperColor: { type: String, default: null },
     paperColorEnabled: { type: Boolean, default: false },
     showGrid: { type: Boolean, default: false },
+    gridLabels: { type: Object, default: null },
     pens: { type: Array, default: () => [] },
     items: { type: Array, default: () => [] },
     useRadial: { type: Boolean, default: false },
@@ -170,6 +196,9 @@ export default {
     },
     gridMajorStroke() {
       return Math.max(0.03, Math.max(this.width, this.height) / 800);
+    },
+    labelFontSizeCm() {
+      return Math.max(0.3, Math.min(0.75, Math.min(this.width, this.height) * 0.021));
     },
   },
   methods: {

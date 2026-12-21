@@ -17,15 +17,15 @@ function sampleArc(cx, cy, r, a0, a1, steps = 16) {
   return pts;
 }
 
-function generateTruchet(width, height, seed, cfg) {
+function generateTruchet(width, height, seed, cfg, safeguard) {
   const rand = mulberry32(seed || 10);
   const mode = cfg.tilingType || 'multiscale-truchet';
-  const gridCols = Math.max(3, Math.min(28, Math.floor(Number(cfg.gridSize) || 8)));
+  const gridCols = Math.max(2, Math.floor(Number(cfg.gridSize) || 8));
   const maxDepth = mode === 'multiscale-truchet'
-    ? Math.max(1, Math.min(3, Math.floor(Number(cfg.subdivisions) || 2)))
+    ? Math.max(1, Math.min(6, Math.floor(Number(cfg.subdivisions) || 2)))
     : 1;
-  const splitProb = Math.max(0.1, Math.min(0.85, Number(cfg.splitProb) || 0.48));
-  const concentricArcs = Math.max(1, Math.min(4, Math.floor(Number(cfg.concentricArcs) || 2)));
+  const splitProb = Math.max(0.05, Math.min(0.95, Number(cfg.splitProb) || 0.48));
+  const concentricArcs = Math.max(1, Math.min(12, Math.floor(Number(cfg.concentricArcs) || 2)));
 
   const margin = Math.min(width, height) * 0.07;
   const availW = width - 2 * margin;
@@ -37,6 +37,7 @@ function generateTruchet(width, height, seed, cfg) {
 
   const tiles = [];
   const subdivide = (x, y, size, depth) => {
+    if (safeguard && safeguard.shouldStop()) return;
     if (depth < maxDepth && rand() < splitProb) {
       const half = size * 0.5;
       subdivide(x, y, half, depth + 1);
@@ -44,6 +45,7 @@ function generateTruchet(width, height, seed, cfg) {
       subdivide(x, y + half, half, depth + 1);
       subdivide(x + half, y + half, half, depth + 1);
     } else {
+      if (safeguard && !safeguard.addItem()) return;
       tiles.push({ x, y, size, depth, flip: rand() < 0.5 });
     }
   };
@@ -127,9 +129,9 @@ function generateTruchet(width, height, seed, cfg) {
   return rawShapes;
 }
 
-function generatePenrose(width, height, cfg) {
+function generatePenrose(width, height, cfg, safeguard) {
   const PHI = (1 + Math.sqrt(5)) / 2;
-  const depth = Math.max(1, Math.min(5, Math.floor(Number(cfg.subdivisions) || 4)));
+  const depth = Math.max(1, Math.min(8, Math.floor(Number(cfg.subdivisions) || 4)));
   const showArcs = cfg.showArcs !== false;
 
   // Initial wheel of 10 Robinson triangles (type 0 = half thin/acute golden triangle)
@@ -150,6 +152,11 @@ function generatePenrose(width, height, cfg) {
   const lerpPt = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
 
   for (let d = 0; d < depth; d++) {
+    if (safeguard && safeguard.shouldStop(true)) break;
+    if (safeguard && triangles.length * 2 > safeguard.maxItems) {
+      safeguard.addItem(safeguard.maxItems);
+      break;
+    }
     const next = [];
     for (const tri of triangles) {
       const { type, A, B, C } = tri;
@@ -276,10 +283,10 @@ function generatePenrose(width, height, cfg) {
   return rawShapes;
 }
 
-function generateIsometric(width, height, seed, cfg) {
+function generateIsometric(width, height, seed, cfg, safeguard) {
   const rand = mulberry32(seed || 10);
-  const gridCols = Math.max(3, Math.min(20, Math.floor(Number(cfg.gridSize) || 7)));
-  const hatchLines = Math.max(0, Math.min(6, Math.floor(Number(cfg.concentricArcs) || 3)));
+  const gridCols = Math.max(2, Math.floor(Number(cfg.gridSize) || 7));
+  const hatchLines = Math.max(0, Math.min(16, Math.floor(Number(cfg.concentricArcs) || 3)));
 
   const margin = Math.min(width, height) * 0.08;
   const hexR = (width - 2 * margin) / (gridCols * Math.sqrt(3));
@@ -363,15 +370,15 @@ function generateIsometric(width, height, seed, cfg) {
 }
 
 export function generateTilings(params) {
-  const { width, height, seed, algoConfig } = params;
+  const { width, height, seed, algoConfig, safeguard } = params;
   const cfg = algoConfig || {};
   const tilingType = cfg.tilingType || 'multiscale-truchet';
 
   let rawShapes;
   let formulaSummary;
   if (tilingType === 'penrose') {
-    rawShapes = generatePenrose(width, height, cfg);
-    const depth = Math.max(1, Math.min(5, Math.floor(Number(cfg.subdivisions) || 4)));
+    rawShapes = generatePenrose(width, height, cfg, safeguard);
+    const depth = Math.max(1, Math.min(8, Math.floor(Number(cfg.subdivisions) || 4)));
     formulaSummary = {
       title: 'Penrose P3 Aperiodic Rhombus Tiling (Robinson Deflation)',
       symbolic: [
@@ -383,9 +390,9 @@ export function generateTilings(params) {
       ],
     };
   } else if (tilingType === 'isometric') {
-    rawShapes = generateIsometric(width, height, seed, cfg);
-    const cols = Math.max(3, Math.min(20, Math.floor(Number(cfg.gridSize) || 7)));
-    const hatch = Math.max(0, Math.min(6, Math.floor(Number(cfg.concentricArcs) || 3)));
+    rawShapes = generateIsometric(width, height, seed, cfg, safeguard);
+    const cols = Math.max(2, Math.floor(Number(cfg.gridSize) || 7));
+    const hatch = Math.max(0, Math.min(16, Math.floor(Number(cfg.concentricArcs) || 3)));
     formulaSummary = {
       title: 'Isometric Cube Lattice with Plotter Face Hatching',
       symbolic: [
@@ -396,7 +403,7 @@ export function generateTilings(params) {
       ],
     };
   } else {
-    rawShapes = generateTruchet(width, height, seed, cfg);
+    rawShapes = generateTruchet(width, height, seed, cfg, safeguard);
     const cols = Math.max(3, Math.min(28, Math.floor(Number(cfg.gridSize) || 8)));
     const maxD = tilingType === 'multiscale-truchet' ? Math.max(1, Math.min(3, Math.floor(Number(cfg.subdivisions) || 2))) : 1;
     const pSplit = Number(cfg.splitProb) || 0.48;

@@ -399,6 +399,27 @@ export function buildPrettyFormula(algorithm, params, extra = {}) {
     };
   }
 
+  if (algorithm === 'flow-lines') {
+    const vxHtml = userTerm(algoConfig.xFormula ?? 'cos(cos(y) - x * y)', { title: 'vx(x, y) Formula' });
+    const vyHtml = userTerm(algoConfig.yFormula ?? 'x', { title: 'vy(x, y) Formula' });
+    const bound = numStr(algoConfig.bound ?? 5, 2);
+    const dSep = numStr(algoConfig.dSep ?? 0.35, 2);
+    const dTest = numStr((Number(algoConfig.dSep) || 0.35) * (Number(algoConfig.dTestRatio) || 0.55), 2);
+    const dt = numStr(algoConfig.timeStep ?? 0.05, 3);
+    return {
+      title: 'Flow Lines — Evenly-Spaced Vector Field Streamlines (Jobard-Lefer)',
+      general: [
+        mathHtml('dx/dt = v_x(x, y) / |v|,   dy/dt = v_y(x, y) / |v|'),
+        mathHtml('Seed new streamlines perpendicular at d_sep; stop when closer than d_test'),
+      ],
+      active: [
+        mathHtml(`v_x(x, y) = ${vxHtml}   ,   v_y(x, y) = ${vyHtml}`),
+        mathHtml(`Domain ∈ [−${bound}, ${bound}],   d_sep = ${dSep},   d_test = ${dTest},   dt = ${dt}`),
+      ],
+      badges: [...baseBadges, `Max steps: ${algoConfig.maxSteps ?? 350}`, `Simplify: ${numStr(algoConfig.simplification ?? 0.03, 2)} cm`],
+    };
+  }
+
   if (algorithm === 'attractor') {
     const type = algoConfig.attractorType || 'lorenz';
     const a = numStr(algoConfig.a ?? 10, 3);

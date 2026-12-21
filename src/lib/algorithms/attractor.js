@@ -64,7 +64,7 @@ function project3D(x, y, z, yawRad, pitchRad) {
 }
 
 export function generateAttractor(params) {
-  const { width, height, quantity, algoConfig } = params;
+  const { width, height, quantity, algoConfig, safeguard } = params;
   const cfg = algoConfig || {};
   const preset = ATTRACTOR_PRESETS[cfg.attractorType] || ATTRACTOR_PRESETS.lorenz;
 
@@ -75,9 +75,17 @@ export function generateAttractor(params) {
   const d = Number.isFinite(Number(cfg.d)) ? Number(cfg.d) : preset.d;
   const yawRad = degToRad(Number.isFinite(Number(cfg.yaw)) ? Number(cfg.yaw) : preset.yaw);
   const pitchRad = degToRad(Number.isFinite(Number(cfg.pitch)) ? Number(cfg.pitch) : preset.pitch);
-  const totalSteps = Math.max(300, Math.min(12000, Math.floor(Number(cfg.totalSteps) || preset.totalSteps)));
+  const requestedSteps = Math.max(100, Math.floor(Number(cfg.totalSteps) || preset.totalSteps));
+  const maxVerts = safeguard ? safeguard.maxVertices : 250000;
+  let totalSteps = requestedSteps;
+  if (totalSteps > maxVerts) {
+    totalSteps = maxVerts;
+    if (safeguard) safeguard.addVertices(maxVerts);
+  } else if (safeguard) {
+    safeguard.addVertices(totalSteps);
+  }
   const style = cfg.style || preset.style || 'orbit';
-  const safeQty = Math.max(1, Math.min(300, Math.floor(Number(quantity) || 40)));
+  const safeQty = Math.max(1, Math.floor(Number(quantity) || 40));
 
   const rawPts = [];
   const statePts = [];

@@ -94,7 +94,7 @@ function sampleDensityWeight(x, y, minX, minY, spanX, spanY, imageDensity, fbm) 
 /**
  * Nearest-neighbor TSP tour + 2-opt uncrossing optimization for clean single-line plotter art!
  */
-function computeTspTour(points, twoOptPasses = 18) {
+function computeTspTour(points, twoOptPasses = 18, safeguard = null) {
   const n = points.length;
   if (n < 2) return points;
 
@@ -104,6 +104,12 @@ function computeTspTour(points, twoOptPasses = 18) {
   visited[0] = 1;
 
   for (let step = 1; step < n; step++) {
+    if (safeguard && safeguard.shouldStop()) {
+      for (let rem = 0; rem < n; rem++) {
+        if (!visited[rem]) { order[step++] = rem; visited[rem] = 1; }
+      }
+      break;
+    }
     const prev = points[order[step - 1]];
     let bestIdx = -1;
     let bestD = Infinity;
@@ -129,6 +135,7 @@ function computeTspTour(points, twoOptPasses = 18) {
 
   // Fast 2-opt local uncrossing
   for (let pass = 0; pass < twoOptPasses; pass++) {
+    if (safeguard && safeguard.shouldStop(true)) break;
     let improved = false;
     for (let i = 0; i < n - 2; i++) {
       const a = order[i];
@@ -166,13 +173,19 @@ function computeTspTour(points, twoOptPasses = 18) {
 }
 
 export function generateVoronoiTsp(params) {
-  const { width, height, quantity, seed, algoConfig } = params;
+  const { width, height, quantity, seed, algoConfig, safeguard } = params;
   const cfg = algoConfig || {};
 
   const outputMode = cfg.outputMode || 'voronoi'; // 'voronoi' | 'delaunay' | 'tsp' | 'stipple'
   const distribution = cfg.distribution || 'noise'; // 'noise' | 'phyllotaxis' | 'radial'
-  const pointCount = Math.max(12, Math.min(600, Math.floor(Number(cfg.pointCount) || 140)));
-  const lloydIterations = Math.max(0, Math.min(12, Math.floor(Number(cfg.lloydIterations) ?? 4)));
+  const requestedPoints = Math.max(8, Math.floor(Number(cfg.pointCount) || 140));
+  const maxItems = safeguard ? safeguard.maxItems : 6000;
+  let pointCount = requestedPoints;
+  if (outputMode !== 'tsp' && pointCount > maxItems) {
+    pointCount = maxItems;
+    if (safeguard) safeguard.addItem(maxItems);
+  }
+  const lloydIterations = Math.max(0, Math.floor(Number(cfg.lloydIterations) ?? 4));
   const cellInset = Math.max(0, Math.min(0.45, Number(cfg.cellInset) || 0.06));
   const imageDensity = cfg.imageDensity || null;
 
@@ -192,6 +205,7 @@ export function generateVoronoiTsp(params) {
   let voronoi = delaunay.voronoi([minX, minY, maxX, maxY]);
 
   for (let iter = 0; iter < lloydIterations; iter++) {
+    if (safeguard && safeguard.shouldStop(true)) break;
     const nextPts = [];
     for (let i = 0; i < points.length; i++) {
       const cell = voronoi.cellPolygon(i);
@@ -222,8 +236,8 @@ export function generateVoronoiTsp(params) {
   const cyP = height / 2;
 
   if (outputMode === 'tsp') {
-    const tour = computeTspTour(points, 16);
-    const safeQty = Math.max(1, Math.min(200, Math.floor(Number(quantity) || 30)));
+    const tour = computeTspTour(points, 16, safeguard);
+    const safeQty = Math.max(1, Math.floor(Number(quantity) || 30));
     const total = tour.length;
     for (let i = 0; i < safeQty; i++) {
       const s0 = Math.floor((i * (total - 1)) / safeQty);

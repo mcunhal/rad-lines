@@ -1,31 +1,5 @@
 <template>
   <div class="main-wrapper">
-    <div class="main-nav">
-      <div class="brand">
-        <svg xmlns="http://www.w3.org/2000/svg" width="29" height="32">
-          <g fill="none" fill-rule="evenodd" stroke="#848484">
-            <path d="M22.3 13.5c-.3-.5-8.3-.5-8.6 0-.3.5 3.7 7.5 4.3 7.5.6 0 4.6-7 4.3-7.5"/>
-            <path d="M25.9 8.3C25 7.4 7.8 11.8 7.4 13c-.3 1.2 12.1 14 13.3 13.7 1.2-.3 6.1-17.5 5.2-18.4"/>
-            <path d="M26.9 1.5C25.2.5 1.1 13.6 1 15.5c0 2 23.4 16.4 25.1 15.5 1.7-1 2.5-28.5.8-29.5"/>
-          </g>
-        </svg>
-        Rad Lines
-        <span class="brand-badge">Plotter Edition</span>
-      </div>
-      <div class="nav-more more-tools">
-        <span class="text-black-50 small">More Tools: </span>
-        <a href="https://msurguy.github.io/flow-lines/" target="_blank">Flow Lines</a>
-        <a href="https://msurguy.github.io/SquiggleCam/" target="_blank">SquiggleCam</a>
-        <a href="https://drawingbots.net/" target="_blank">DrawingBots</a>
-      </div>
-      <div class="sharing-wrapper">
-        <span class="text-black-50 small">Share: </span>
-        <a target="_blank" :href="`https://twitter.com/intent/tweet?text=Rad%20Lines%20SVG%20generator&url=${sharingURL}&via=msurguy&hashtags=RadLines%2CSVG`">
-          <svg viewBox="0 0 64 64" width="20" height="20"><path stroke-width="0" fill="currentColor" d="M60 16 L54 17 L58 12 L51 14 C42 4 28 15 32 24 C16 24 8 12 8 12 C8 12 2 21 12 28 L6 26 C6 32 10 36 17 38 L10 38 C14 46 21 46 21 46 C21 46 15 51 4 51 C37 67 57 37 54 21 Z"></path></svg>
-        </a>
-      </div>
-    </div>
-
     <div class="page">
       <!-- Sidebar -->
       <div class="sidebar">
@@ -36,11 +10,20 @@
               <algorithm-controls
                 :algorithm="appState.algorithm"
                 :algo-configs="appState.algoConfigs"
+                :errors="generated.errors"
                 :occlusion-enabled="appState.occlusion.enabled"
                 :occlusion-order="appState.occlusion.order"
                 @update:algorithm="onAlgorithmChange"
                 @update:occlusionEnabled="appState.occlusion.enabled = $event"
                 @update:occlusionOrder="appState.occlusion.order = $event"
+              />
+            </control-group>
+
+            <!-- 1D / 2D Discrete Parameter Search Grid -->
+            <control-group title="Parameter Grid (1D / 2D)">
+              <parameter-grid-controls
+                :algorithm="appState.algorithm"
+                :grid="appState.parameterGrid"
               />
             </control-group>
 
@@ -56,7 +39,7 @@
                   v-model="appState.customPath">
                 </text-input>
               </template>
-              <slider v-if="currentAlgoMeta.usesQuantity" :left-icon="appState.quantity.leftIcon" :right-icon="appState.quantity.rightIcon" :min="1" :max="300" label="Quantity / Steps" v-model.number="appState.quantity.value"></slider>
+              <slider v-if="currentAlgoMeta.usesQuantity" :left-icon="appState.quantity.leftIcon" :right-icon="appState.quantity.rightIcon" :min="1" :max="500" :label="quantityLabel" v-model.number="appState.quantity.value"></slider>
               <template v-if="appState.algorithm === 'rad-lines'">
                 <slider :left-icon="appState.sides.leftIcon" :right-icon="appState.sides.rightIcon" :min="3" :max="appState.randomize.value ? 200 : 24" label="Number of Sides" v-model.number="appState.sides.value"></slider>
               </template>
@@ -255,6 +238,12 @@
           @export-anim-svg="handleExportAnimSvg"
         />
 
+        <!-- Memory / Compute Safeguard Banner -->
+        <div v-if="generated.safeguard && generated.safeguard.tripped" class="safeguard-banner">
+          ⚠ {{ generated.safeguard.reason }}
+          <span class="sg-meta">({{ generated.items.length }} paths · {{ generated.safeguard.vertices.toLocaleString() }} verts · {{ generated.safeguard.elapsedMs }} ms)</span>
+        </div>
+
         <!-- Canvas Viewport -->
         <div class="paper" ref="paperViewport">
           <div class="sketch">
@@ -264,6 +253,7 @@
               :paper-color-enabled="bgColorEnabled"
               :paper-color="appState.paper.color"
               :show-grid="appState.paper.showGrid"
+              :grid-labels="generated.gridLabels || null"
               :pens="appState.pens"
               :items="generated.items"
               :use-radial="generated.useRadial"
@@ -316,6 +306,7 @@ import PenManager from './components/PenManager.vue';
 import FormulaPlotter from './components/FormulaPlotter.vue';
 import PlaybackBar from './components/PlaybackBar.vue';
 import AlgorithmControls from './components/AlgorithmControls.vue';
+import ParameterGridControls from './components/ParameterGridControls.vue';
 import helpStrings from './helpStrings.js';
 
 import {
@@ -370,6 +361,7 @@ export default {
     FormulaPlotter,
     PlaybackBar,
     AlgorithmControls,
+    ParameterGridControls,
   },
   data() {
     return {
@@ -421,10 +413,20 @@ export default {
     shapeSectionTitle() {
       return this.currentAlgoMeta.usesRadFormulas ? 'Shape & Formulas' : 'Steps & Scale';
     },
+    quantityLabel() {
+      const alg = this.appState.algorithm;
+      if (alg === 'differential-growth') return 'Growth Rings';
+      if (alg === 'flow-field') return 'Streamlines';
+      if (alg === 'lsystem' || alg === 'harmonograph' || alg === 'attractor' || alg === 'voronoi-tsp') {
+        return 'Path Chunks';
+      }
+      return 'Quantity';
+    },
     generated() {
       return generateArtwork({
         algorithm: this.appState.algorithm,
         algoConfigs: this.appState.algoConfigs,
+        parameterGrid: this.appState.parameterGrid,
         occlusionEnabled: this.appState.occlusion.enabled,
         occlusionOrder: this.appState.occlusion.order,
         width: this.appState.paper.width,
@@ -840,6 +842,10 @@ export default {
     'appState.algorithm'(value) {
       qs.set({ alg: value });
     },
+    'appState.parameterGrid.enabled'(value) {
+      if (value) qs.set({ grid: 1 });
+      else qs.unset('grid');
+    },
     'appState.occlusion.enabled'(value) {
       if (value) qs.set({ occ: value });
       else qs.unset('occ');
@@ -950,50 +956,6 @@ export default {
   overflow: hidden;
 }
 
-.main-nav {
-  flex: 0 0 46px;
-  height: 46px;
-  background-color: #ffffff;
-  border-bottom: 1px solid #d4d4d4;
-  display: flex;
-  padding-left: 15px;
-  padding-right: 15px;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-
-  .brand {
-    svg {
-      margin-right: 6px;
-    }
-    display: flex;
-    align-items: center;
-    font-size: 21px;
-    color: rgba(0, 0, 0, 0.58);
-    letter-spacing: 0;
-  }
-
-  .brand-badge {
-    margin-left: 8px;
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    background: #1c76e1;
-    color: #fff;
-    padding: 2px 6px;
-    border-radius: 3px;
-  }
-}
-
-.more-tools {
-  a {
-    margin-left: 16px;
-    text-decoration: none;
-    font-size: 13px;
-  }
-}
-
 .page {
   flex: 1;
   min-height: 0;
@@ -1081,6 +1043,21 @@ export default {
   display: flex;
   flex-direction: column;
   background-color: #dedede;
+}
+
+.safeguard-banner {
+  background: #451a03;
+  border-bottom: 1px solid #b45309;
+  color: #fde68a;
+  font-size: 11px;
+  padding: 4px 12px;
+  flex-shrink: 0;
+  .sg-meta {
+    margin-left: 6px;
+    color: #fcd34d;
+    opacity: 0.85;
+    font-family: monospace;
+  }
 }
 
 .paper {

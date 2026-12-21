@@ -8,17 +8,17 @@ import {
 } from './helpers';
 
 export function generateFlowField(params) {
-  const { width, height, quantity, seed, algoConfig } = params;
+  const { width, height, quantity, seed, algoConfig, safeguard } = params;
   const cfg = algoConfig || {};
 
-  const safeQty = Math.max(5, Math.min(300, Math.floor(Number(quantity) || 90)));
+  const safeQty = Math.max(1, Math.floor(Number(quantity) || 90));
   const fieldType = cfg.fieldType || 'curl'; // 'curl' | 'noise' | 'formula'
   const seedLayout = cfg.seedLayout || 'grid'; // 'grid' | 'random' | 'ring'
-  const noiseScale = Math.max(0.02, Math.min(2, Number(cfg.noiseScale) || 0.14));
-  const octaves = Math.max(1, Math.min(5, Math.floor(Number(cfg.octaves) || 2)));
-  const stepSizeCm = Math.max(0.05, Math.min(1.5, Number(cfg.stepSizeCm) || 0.2));
-  const maxSteps = Math.max(10, Math.min(250, Math.floor(Number(cfg.maxSteps) || 85)));
-  const minSpacingCm = Math.max(0, Math.min(3, Number(cfg.minSpacingCm) || 0.28));
+  const noiseScale = Math.max(0.005, Number(cfg.noiseScale) || 0.14);
+  const octaves = Math.max(1, Math.min(8, Math.floor(Number(cfg.octaves) || 2)));
+  const stepSizeCm = Math.max(0.02, Number(cfg.stepSizeCm) || 0.2);
+  const maxSteps = Math.max(5, Math.floor(Number(cfg.maxSteps) || 85));
+  const minSpacingCm = Math.max(0, Number(cfg.minSpacingCm) || 0.28);
   const angleFormula = cfg.angleFormula || 'sin(x * 0.4) * cos(y * 0.4) * 3.14';
 
   const rand = mulberry32(seed || 10);
@@ -190,6 +190,7 @@ export function generateFlowField(params) {
 
   const rawShapes = [];
   for (let c = 0; c < candidates.length && rawShapes.length < safeQty; c++) {
+    if (safeguard && safeguard.shouldStop()) break;
     const [sx, sy] = candidates[c];
     if (sx < minX || sx > maxX || sy < minY || sy > maxY) continue;
     if (isOccupied(sx, sy, null)) continue;
@@ -198,6 +199,7 @@ export function generateFlowField(params) {
     const forward = traceHalf(sx, sy, 1);
     const linePts = [...backward, [sx, sy], ...forward];
     if (linePts.length < 3) continue;
+    if (safeguard && (!safeguard.addItem() || !safeguard.addVertices(linePts.length))) break;
 
     insertOccupied(linePts);
     const stats = polylineStats(linePts);
