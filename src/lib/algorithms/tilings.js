@@ -103,12 +103,19 @@ function generateTruchet(width, height, seed, cfg) {
     }
 
     const len = polylines.reduce((acc, p) => acc + polylineLength(p, false), 0);
+    const distC = Math.hypot(x + size * 0.5 - cxP, y + size * 0.5 - cyP);
     rawShapes.push({
       scale: size,
-      radius: len,
+      radius: distC,
       rotation: flip ? 90 : 0,
       x: x + size * 0.5,
       y: y + size * 0.5,
+      metrics: {
+        tileSize: size,
+        depthOrType: depth,
+        distCenter: distC,
+        orientation: flip ? 90 : 0,
+      },
       closed: false,
       group: depth - 1,
       preferredPenIndex: depth - 1,
@@ -203,12 +210,19 @@ function generatePenrose(width, height, cfg) {
     const stats = polylineStats(pts);
     const perim = polylineLength(pts, true);
 
+    const distC = Math.hypot(stats.cx - cxP, stats.cy - cyP);
     rawShapes.push({
       scale: perim,
-      radius: Math.hypot(stats.cx - cxP, stats.cy - cyP),
+      radius: distC,
       rotation: rh.type === 0 ? 36 : 72,
       x: stats.cx,
       y: stats.cy,
+      metrics: {
+        tileSize: perim,
+        depthOrType: rh.type + 1,
+        distCenter: distC,
+        orientation: rh.type === 0 ? 36 : 72,
+      },
       closed: true,
       group: rh.type,
       preferredPenIndex: rh.type, // Pen 1 = Thin rhombi, Pen 2 = Thick rhombi
@@ -235,12 +249,19 @@ function generatePenrose(width, height, cfg) {
       while (dA2 < -Math.PI) dA2 += Math.PI * 2;
       const arcPts2 = sampleArc(p2[0], p2[1], side - rArc, a21, a21 + dA2, 10);
 
+      const arcLen = polylineLength(arcPts, false) + polylineLength(arcPts2, false);
       rawShapes.push({
-        scale: polylineLength(arcPts, false) + polylineLength(arcPts2, false),
-        radius: Math.hypot(stats.cx - cxP, stats.cy - cyP),
+        scale: arcLen,
+        radius: distC,
         rotation: 108,
         x: stats.cx,
         y: stats.cy,
+        metrics: {
+          tileSize: arcLen,
+          depthOrType: 3,
+          distCenter: distC,
+          orientation: 108,
+        },
         closed: false,
         group: 2,
         preferredPenIndex: 2,
@@ -314,12 +335,19 @@ function generateIsometric(width, height, seed, cfg) {
           }
         }
         const stats = polylineStats(face);
+        const distC = Math.hypot(cx - cxP, cy - cyP);
         rawShapes.push({
           scale: hexR,
-          radius: Math.hypot(cx - cxP, cy - cyP),
+          radius: distC,
           rotation: fIdx * 120,
           x: stats.cx,
           y: stats.cy,
+          metrics: {
+            tileSize: hexR,
+            depthOrType: fIdx + 1,
+            distCenter: distC,
+            orientation: fIdx * 120,
+          },
           closed: true,
           group: fIdx,
           preferredPenIndex: fIdx,
@@ -340,13 +368,60 @@ export function generateTilings(params) {
   const tilingType = cfg.tilingType || 'multiscale-truchet';
 
   let rawShapes;
+  let formulaSummary;
   if (tilingType === 'penrose') {
     rawShapes = generatePenrose(width, height, cfg);
+    const depth = Math.max(1, Math.min(5, Math.floor(Number(cfg.subdivisions) || 4)));
+    formulaSummary = {
+      title: 'Penrose P3 Aperiodic Rhombus Tiling (Robinson Deflation)',
+      symbolic: [
+        'φ = (1 + √5)/2 ≈ 1.618034;   Acute(0): P = A + (B−A)/φ;   Obtuse(1): Q = B + (A−B)/φ, R = B + (C−B)/φ',
+        'Pair mirror triangles along shared base (B, C) → Thin (36°/144°) & Thick (72°/108°) rhombi',
+      ],
+      substituted: [
+        `Deflation depth D = ${depth},  matching-rule arcs = ${cfg.showArcs !== false ? 'ON (Pen 3)' : 'OFF'},  elements = ${rawShapes.length}`,
+      ],
+    };
   } else if (tilingType === 'isometric') {
     rawShapes = generateIsometric(width, height, seed, cfg);
+    const cols = Math.max(3, Math.min(20, Math.floor(Number(cfg.gridSize) || 7)));
+    const hatch = Math.max(0, Math.min(6, Math.floor(Number(cfg.concentricArcs) || 3)));
+    formulaSummary = {
+      title: 'Isometric Cube Lattice with Plotter Face Hatching',
+      symbolic: [
+        'Hex center: (c_x, c_y) = (c·√3·R + (r mod 2)·√3/2·R,  1.5·r·R),   corners at k·60° − 90°',
+      ],
+      substituted: [
+        `Grid columns = ${cols},  hatch lines = ${hatch},  seed = ${seed},  faces = ${rawShapes.length}`,
+      ],
+    };
   } else {
     rawShapes = generateTruchet(width, height, seed, cfg);
+    const cols = Math.max(3, Math.min(28, Math.floor(Number(cfg.gridSize) || 8)));
+    const maxD = tilingType === 'multiscale-truchet' ? Math.max(1, Math.min(3, Math.floor(Number(cfg.subdivisions) || 2))) : 1;
+    const pSplit = Number(cfg.splitProb) || 0.48;
+    const arcs = Math.max(1, Math.min(4, Math.floor(Number(cfg.concentricArcs) || 2)));
+    formulaSummary = {
+      title: tilingType === 'diagonal-truchet' ? 'Diagonal Truchet Maze' : 'Multi-Scale Quadtree Truchet Arcs',
+      symbolic: [
+        'Quadtree split if rand() < P_split and d < D_max → 4 sub-cells of size s/2',
+        'Tile arcs: quarter-circles of radius r_k = s·f_k centered at opposite corners (flip ∈ {0°, 90°})',
+      ],
+      substituted: [
+        `cols = ${cols},  maxDepth = ${maxD},  P_split = ${pSplit},  concentric = ${arcs},  seed = ${seed},  tiles = ${rawShapes.length}`,
+      ],
+    };
   }
 
-  return finalizeAlgorithmItems(rawShapes, params);
+  const seriesDefs = [
+    { key: 'tileSize', label: 'Tile Size / Perim', unit: 'cm', color: '#38bdf8', defaultSelected: true },
+    { key: 'depthOrType', label: 'Depth / Type', unit: '#', color: '#f472b6', isStep: true, defaultSelected: true },
+    { key: 'distCenter', label: 'Radial Dist', unit: 'cm', color: '#4ade80', defaultSelected: true },
+    { key: 'orientation', label: 'Orientation', unit: '°', color: '#fbbf24', defaultSelected: true },
+    { key: 'x', label: 'Center X', unit: 'cm', color: '#a78bfa', defaultSelected: false },
+    { key: 'y', label: 'Center Y', unit: 'cm', color: '#2dd4bf', defaultSelected: false },
+    { key: 'penLayer', label: 'Pen Layer', unit: '#', color: '#fb7185', isStep: true, defaultSelected: false },
+  ];
+
+  return finalizeAlgorithmItems(rawShapes, params, {}, { seriesDefs, formulaSummary });
 }

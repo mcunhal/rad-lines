@@ -142,3 +142,28 @@ export function getPenStrokeWidthCm(pen) {
   const mm = Number(pen && pen.widthMm);
   return mmToCm(Number.isFinite(mm) && mm > 0 ? mm : 0.4);
 }
+
+/**
+ * Returns a human-readable mathematical expression describing how pen layers are chosen per iteration i.
+ */
+export function describePenRule({ pens, penMode, penStep, penFormula, quantity }) {
+  const p = Array.isArray(pens) ? pens.length : 1;
+  if (p <= 1) {
+    const pen0 = pens && pens[0] ? pens[0] : { name: 'Black', widthMm: 0.4 };
+    return `Pen(i) = L1 (${pen0.name}, ${pen0.widthMm} mm)`;
+  }
+  if (penMode === 'bands') {
+    return `Pen(i) = min(${p}, ⌊(i / ${Math.max(1, quantity)}) · ${p}⌋ + 1)  [bands]`;
+  }
+  if (penMode === 'ranges') {
+    const specs = pens.map((pen, idx) => `L${idx + 1}:[${pen.range || 'fallback'}]`).join(', ');
+    return `Pen(i) = ranges { ${specs} }`;
+  }
+  if (penMode === 'formula') {
+    return `Pen(i) = ((⌊(${penFormula || '1'}) - 1⌋ mod ${p}) + 1)`;
+  }
+  const k = Math.max(1, Math.floor(Number(penStep) || 1));
+  return k === 1
+    ? `Pen(i) = (i mod ${p}) + 1`
+    : `Pen(i) = (⌊i / ${k}⌋ mod ${p}) + 1`;
+}

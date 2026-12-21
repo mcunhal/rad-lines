@@ -284,6 +284,8 @@
           v-if="appState.playback.showFormulaPlots"
           :items="generated.items"
           :errors="generated.errors"
+          :series-defs="generated.seriesDefs"
+          :formula-summary="generated.formulaSummary"
           :visible-count="currentStep"
           :paper-width="appState.paper.width"
           :paper-height="appState.paper.height"

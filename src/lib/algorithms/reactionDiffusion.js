@@ -171,6 +171,12 @@ export function generateReactionDiffusion(params) {
           rotation: mp.value * 360,
           x: stats.cx,
           y: stats.cy,
+          metrics: {
+            threshold: mp.value,
+            perimeter: perim,
+            meanRadius: stats.radius,
+            levelIdx: levelIdx + 1,
+          },
           closed: true,
           group: levelIdx,
           preferredPenIndex: levelIdx,
@@ -189,5 +195,28 @@ export function generateReactionDiffusion(params) {
     return Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy);
   });
 
-  return finalizeAlgorithmItems(rawShapes, params);
+  const threshList = thresholds.map((v) => v.toFixed(3)).join(', ');
+  const formulaSummary = {
+    title: `Gray-Scott Reaction-Diffusion PDE + Marching Squares (${preset.label})`,
+    symbolic: [
+      '∂u/∂t = D_u·∇²u − u·v² + f·(1 − u),   ∂v/∂t = D_v·∇²v + u·v² − (f + k)·v',
+      'Isolines: { (x, y) : v(x, y) = c_l }  extracted via Marching Squares + Chaikin smoothing',
+    ],
+    substituted: [
+      `∂u/∂t = 1.0·∇²u − u·v² + ${feed}·(1 − u),   ∂v/∂t = 0.5·∇²v + u·v² − ${(feed + kill).toFixed(4)}·v`,
+      `Grid = ${gridW}×${gridH},  steps = ${steps},  smooth = ${smoothPasses},  thresholds v ∈ { ${threshList} }`,
+    ],
+  };
+
+  const seriesDefs = [
+    { key: 'threshold', label: 'Chem V Threshold', unit: '', color: '#38bdf8', defaultSelected: true },
+    { key: 'perimeter', label: 'Contour Perim', unit: 'cm', color: '#f472b6', defaultSelected: true },
+    { key: 'meanRadius', label: 'Contour Radius', unit: 'cm', color: '#4ade80', defaultSelected: true },
+    { key: 'levelIdx', label: 'Isoline Band', unit: '#', color: '#fbbf24', isStep: true, defaultSelected: true },
+    { key: 'x', label: 'Centroid X', unit: 'cm', color: '#a78bfa', defaultSelected: false },
+    { key: 'y', label: 'Centroid Y', unit: 'cm', color: '#2dd4bf', defaultSelected: false },
+    { key: 'penLayer', label: 'Pen Layer', unit: '#', color: '#fb7185', isStep: true, defaultSelected: false },
+  ];
+
+  return finalizeAlgorithmItems(rawShapes, params, {}, { seriesDefs, formulaSummary });
 }

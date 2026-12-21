@@ -48,12 +48,19 @@ export function generateDifferentialGrowth(params) {
     const smooth = chaikinSmooth(nodes, true, 1);
     const stats = polylineStats(smooth);
     const perimeter = polylineLength(smooth, true);
+    const foldRatio = perimeter / Math.max(0.1, 2 * Math.PI * stats.radius);
     rawShapes.push({
       scale: perimeter,
       radius: stats.radius,
       rotation: nodes.length,
       x: stats.cx,
       y: stats.cy,
+      metrics: {
+        perimeter,
+        nodeCount: nodes.length,
+        meanRadius: stats.radius,
+        foldRatio,
+      },
       closed: true,
       points: smooth,
       pathD: pointsToPathD(smooth, true),
@@ -158,5 +165,27 @@ export function generateDifferentialGrowth(params) {
     recordSnapshot();
   }
 
-  return finalizeAlgorithmItems(rawShapes, params);
+  const formulaSummary = {
+    title: 'Differential Growth — Coupled Repulsion, Spring & Subdivision',
+    symbolic: [
+      'F_i = Σ_{d < R_rep} g·(1 − d/R_rep)·û_ij + 0.28·((p_{i−1}+p_{i+1})/2 − p_i) + g·(0.04 + 0.14·η·(N(p_i)+0.5))·r̂_i',
+      'Subdivide edge (p_i, p_{i+1}) if |p_{i+1} − p_i| > L_max',
+    ],
+    substituted: [
+      `F_i = Σ_{d < ${repulsionRadius}cm} ${growthForce}·(1 − d/${repulsionRadius})·û_ij + 0.28·(mid − p_i) + ${growthForce}·(0.04 + ${(0.14 * noiseStrength).toFixed(3)}·(N(p_i)+0.5))·r̂_i`,
+      `Subdivide if |Δp| > ${maxEdgeLen} cm;  steps/ring = ${stepsPerContour},  N₀ = ${initialNodes},  r₀ = ${startRadius.toFixed(2)} cm,  rings = ${safeQty}`,
+    ],
+  };
+
+  const seriesDefs = [
+    { key: 'perimeter', label: 'Perimeter', unit: 'cm', color: '#38bdf8', defaultSelected: true },
+    { key: 'nodeCount', label: 'Node Count', unit: 'pts', color: '#f472b6', defaultSelected: true },
+    { key: 'meanRadius', label: 'Mean Radius', unit: 'cm', color: '#4ade80', defaultSelected: true },
+    { key: 'foldRatio', label: 'Fold Index P/2πR', unit: '', color: '#fbbf24', defaultSelected: true },
+    { key: 'x', label: 'Centroid X', unit: 'cm', color: '#a78bfa', defaultSelected: false },
+    { key: 'y', label: 'Centroid Y', unit: 'cm', color: '#2dd4bf', defaultSelected: false },
+    { key: 'penLayer', label: 'Pen Layer', unit: '#', color: '#fb7185', isStep: true, defaultSelected: false },
+  ];
+
+  return finalizeAlgorithmItems(rawShapes, params, {}, { seriesDefs, formulaSummary });
 }

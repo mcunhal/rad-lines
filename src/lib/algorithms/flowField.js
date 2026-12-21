@@ -202,18 +202,85 @@ export function generateFlowField(params) {
     insertOccupied(linePts);
     const stats = polylineStats(linePts);
     const len = polylineLength(linePts, false);
+    const [vx0, vy0] = sampleDirection(sx, sy);
+    const fieldAngleDeg = (Math.atan2(vy0, vx0) * 180) / Math.PI;
+    let totalTurnDeg = 0;
+    for (let k = 1; k < linePts.length - 1; k++) {
+      const a1 = Math.atan2(linePts[k][1] - linePts[k - 1][1], linePts[k][0] - linePts[k - 1][0]);
+      const a2 = Math.atan2(linePts[k + 1][1] - linePts[k][1], linePts[k + 1][0] - linePts[k][0]);
+      let dA = a2 - a1;
+      while (dA > Math.PI) dA -= Math.PI * 2;
+      while (dA < -Math.PI) dA += Math.PI * 2;
+      totalTurnDeg += Math.abs((dA * 180) / Math.PI);
+    }
+    const distCenter = Math.hypot(stats.cx - width / 2, stats.cy - height / 2);
 
     rawShapes.push({
       scale: len,
-      radius: Math.hypot(stats.cx - width / 2, stats.cy - height / 2),
-      rotation: stats.angle,
+      radius: distCenter,
+      rotation: fieldAngleDeg,
       x: stats.cx,
       y: stats.cy,
+      metrics: {
+        segLen: len,
+        fieldAngle: fieldAngleDeg,
+        curvature: totalTurnDeg,
+        distCenter,
+      },
       closed: false,
       points: linePts,
       pathD: pointsToPathD(linePts, false),
     });
   }
 
-  return finalizeAlgorithmItems(rawShapes, params, errors);
+  let formulaSummary;
+  if (fieldType === 'formula') {
+    formulaSummary = {
+      title: 'Formula Vector Flow Field (RK2 Midpoint Streamlines)',
+      symbolic: [
+        'θ(x, y) = f_angle(x, y),   v(x, y) = (cos θ, sin θ)',
+        'p_{k+1} = p_k + Δs · v(p_k + ½·Δs·v(p_k))',
+      ],
+      substituted: [
+        `θ(x, y) = ${angleFormula}`,
+        `RK2 step Δs = ${stepSizeCm} cm,  maxSteps = ${maxSteps},  minSpacing = ${minSpacingCm} cm,  seeds = ${seedLayout} (n = ${rawShapes.length})`,
+      ],
+    };
+  } else if (fieldType === 'curl') {
+    formulaSummary = {
+      title: 'Divergence-Free Curl Noise Flow Field (RK2 Streamlines)',
+      symbolic: [
+        'v(x, y) = normalize( ∂ψ/∂y, −∂ψ/∂x ),   ψ(x, y) = fbm_oct(s_n·x, s_n·y)',
+        'p_{k+1} = p_k + Δs · v(p_k + ½·Δs·v(p_k))',
+      ],
+      substituted: [
+        `ψ(x, y) = fbm_${octaves}(${noiseScale}·x, ${noiseScale}·y; seed=${seed})`,
+        `RK2 step Δs = ${stepSizeCm} cm,  maxSteps = ${maxSteps},  minSpacing = ${minSpacingCm} cm,  seeds = ${seedLayout} (n = ${rawShapes.length})`,
+      ],
+    };
+  } else {
+    formulaSummary = {
+      title: 'Simplex FBM Angle Flow Field (RK2 Streamlines)',
+      symbolic: [
+        'θ(x, y) = 4π · fbm_oct(s_n·x, s_n·y),   v = (cos θ, sin θ)',
+        'p_{k+1} = p_k + Δs · v(p_k + ½·Δs·v(p_k))',
+      ],
+      substituted: [
+        `θ(x, y) = 4π · fbm_${octaves}(${noiseScale}·x, ${noiseScale}·y; seed=${seed})`,
+        `RK2 step Δs = ${stepSizeCm} cm,  maxSteps = ${maxSteps},  minSpacing = ${minSpacingCm} cm,  seeds = ${seedLayout} (n = ${rawShapes.length})`,
+      ],
+    };
+  }
+
+  const seriesDefs = [
+    { key: 'segLen', label: 'Streamline Len', unit: 'cm', color: '#38bdf8', defaultSelected: true },
+    { key: 'fieldAngle', label: 'Field Angle θ', unit: '°', color: '#f472b6', defaultSelected: true },
+    { key: 'curvature', label: 'Total Turn', unit: '°', color: '#4ade80', defaultSelected: true },
+    { key: 'distCenter', label: 'Dist Center', unit: 'cm', color: '#fbbf24', defaultSelected: true },
+    { key: 'x', label: 'Mid X', unit: 'cm', color: '#a78bfa', defaultSelected: false },
+    { key: 'y', label: 'Mid Y', unit: 'cm', color: '#2dd4bf', defaultSelected: false },
+    { key: 'penLayer', label: 'Pen Layer', unit: '#', color: '#fb7185', isStep: true, defaultSelected: false },
+  ];
+
+  return finalizeAlgorithmItems(rawShapes, params, errors, { seriesDefs, formulaSummary });
 }

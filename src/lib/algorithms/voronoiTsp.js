@@ -231,12 +231,21 @@ export function generateVoronoiTsp(params) {
       if (s1 <= s0) continue;
       const seg = tour.slice(s0, s1 + 1);
       const stats = polylineStats(seg);
+      const segLen = polylineLength(seg, false);
+      const distC = Math.hypot(stats.cx - cxP, stats.cy - cyP);
+      const wDens = sampleDensityWeight(stats.cx, stats.cy, minX, minY, spanX, spanY, imageDensity, fbm);
       rawShapes.push({
-        scale: polylineLength(seg, false),
-        radius: Math.hypot(stats.cx - cxP, stats.cy - cyP),
+        scale: segLen,
+        radius: distC,
         rotation: stats.angle,
         x: stats.cx,
         y: stats.cy,
+        metrics: {
+          metricLen: segLen,
+          density: wDens,
+          distCenter: distC,
+          angle: stats.angle,
+        },
         closed: false,
         points: seg,
         pathD: pointsToPathD(seg, false),
@@ -255,12 +264,21 @@ export function generateVoronoiTsp(params) {
         tri = tri.map(([x, y]) => [cx + (x - cx) * (1 - cellInset), cy + (y - cy) * (1 - cellInset)]);
       }
       const perim = polylineLength(tri, true);
+      const distC = Math.hypot(cx - cxP, cy - cyP);
+      const ang = (Math.atan2(cy - cyP, cx - cxP) * 180) / Math.PI;
+      const wDens = sampleDensityWeight(cx, cy, minX, minY, spanX, spanY, imageDensity, fbm);
       rawShapes.push({
         scale: perim,
-        radius: Math.hypot(cx - cxP, cy - cyP),
-        rotation: (Math.atan2(cy - cyP, cx - cxP) * 180) / Math.PI,
+        radius: distC,
+        rotation: ang,
         x: cx,
         y: cy,
+        metrics: {
+          metricLen: perim,
+          density: wDens,
+          distCenter: distC,
+          angle: ang,
+        },
         closed: true,
         points: tri,
         pathD: pointsToPathD(tri, true),
@@ -268,7 +286,6 @@ export function generateVoronoiTsp(params) {
     }
     rawShapes.sort((a, b) => a.radius - b.radius);
   } else if (outputMode === 'stipple') {
-    // Spiral / concentric circle stipples scaled by local Voronoi cell size / density
     for (let i = 0; i < points.length; i++) {
       const cell = voronoi.cellPolygon(i);
       if (!cell || cell.length < 3) continue;
@@ -277,7 +294,6 @@ export function generateVoronoiTsp(params) {
       const weight = sampleDensityWeight(px, py, minX, minY, spanX, spanY, imageDensity, fbm);
       const maxR = Math.max(0.08, Math.min(stats.radius * 0.55, 1.4));
       const r = maxR * Math.min(1, weight);
-      // Draw a mini 2-turn spiral for rich pen-plotter ink tone!
       const spiral = [];
       const steps = 28;
       const turns = 2.2;
@@ -286,12 +302,20 @@ export function generateVoronoiTsp(params) {
         const ang = frac * turns * Math.PI * 2;
         spiral.push([px + Math.cos(ang) * r * frac, py + Math.sin(ang) * r * frac]);
       }
+      const distC = Math.hypot(px - cxP, py - cyP);
+      const ang = (Math.atan2(py - cyP, px - cxP) * 180) / Math.PI;
       rawShapes.push({
         scale: r,
-        radius: Math.hypot(px - cxP, py - cyP),
-        rotation: weight * 360,
+        radius: distC,
+        rotation: ang,
         x: px,
         y: py,
+        metrics: {
+          metricLen: r,
+          density: weight,
+          distCenter: distC,
+          angle: ang,
+        },
         closed: false,
         points: spiral,
         pathD: pointsToPathD(spiral, false),
@@ -299,22 +323,30 @@ export function generateVoronoiTsp(params) {
     }
     rawShapes.sort((a, b) => a.radius - b.radius);
   } else {
-    // Voronoi Cells (with optional plotter inset!)
     for (let i = 0; i < points.length; i++) {
       const cell = voronoi.cellPolygon(i);
       if (!cell || cell.length < 4) continue;
-      const ring = cell.slice(0, -1); // remove duplicate closing vertex
+      const ring = cell.slice(0, -1);
       const c = polygonCentroid(cell) || points[i];
       const insetRing = cellInset > 0
         ? ring.map(([x, y]) => [c[0] + (x - c[0]) * (1 - cellInset), c[1] + (y - c[1]) * (1 - cellInset)])
         : ring;
       const perim = polylineLength(insetRing, true);
+      const distC = Math.hypot(c[0] - cxP, c[1] - cyP);
+      const ang = (Math.atan2(c[1] - cyP, c[0] - cxP) * 180) / Math.PI;
+      const wDens = sampleDensityWeight(c[0], c[1], minX, minY, spanX, spanY, imageDensity, fbm);
       rawShapes.push({
         scale: perim,
-        radius: Math.hypot(c[0] - cxP, c[1] - cyP),
-        rotation: (Math.atan2(c[1] - cyP, c[0] - cxP) * 180) / Math.PI,
+        radius: distC,
+        rotation: ang,
         x: c[0],
         y: c[1],
+        metrics: {
+          metricLen: perim,
+          density: wDens,
+          distCenter: distC,
+          angle: ang,
+        },
         closed: true,
         points: insetRing,
         pathD: pointsToPathD(insetRing, true),
@@ -323,5 +355,29 @@ export function generateVoronoiTsp(params) {
     rawShapes.sort((a, b) => a.radius - b.radius);
   }
 
-  return finalizeAlgorithmItems(rawShapes, params);
+  const densitySource = imageDensity ? `image("${cfg.imageName || 'uploaded'}")` : `distribution(${distribution})`;
+  const formulaSummary = {
+    title: `Weighted Voronoi / Delaunay / TSP (${outputMode.toUpperCase()})`,
+    symbolic: [
+      'Lloyd relaxation: p_i^(k+1) = p_i^(k) + β(w)·(Centroid(V(p_i^(k))) − p_i^(k))',
+      outputMode === 'tsp'
+        ? 'Single-Line TSP: min_π Σ |p_{π(k+1)} − p_{π(k)}|  (Nearest-Neighbor + 2-opt uncrossing)'
+        : 'Cell inset: v\' = c + (1 − ε)·(v − c)',
+    ],
+    substituted: [
+      `Sites N = ${pointCount},  Lloyd iters K = ${lloydIterations},  density = ${densitySource},  inset ε = ${cellInset},  seed = ${seed}`,
+    ],
+  };
+
+  const seriesDefs = [
+    { key: 'metricLen', label: outputMode === 'stipple' ? 'Spiral Radius' : 'Perim / Seg Len', unit: 'cm', color: '#38bdf8', defaultSelected: true },
+    { key: 'density', label: 'Density Weight', unit: '', color: '#f472b6', defaultSelected: true },
+    { key: 'distCenter', label: 'Radial Dist', unit: 'cm', color: '#4ade80', defaultSelected: true },
+    { key: 'angle', label: 'Polar Angle', unit: '°', color: '#fbbf24', defaultSelected: true },
+    { key: 'x', label: 'Center X', unit: 'cm', color: '#a78bfa', defaultSelected: false },
+    { key: 'y', label: 'Center Y', unit: 'cm', color: '#2dd4bf', defaultSelected: false },
+    { key: 'penLayer', label: 'Pen Layer', unit: '#', color: '#fb7185', isStep: true, defaultSelected: false },
+  ];
+
+  return finalizeAlgorithmItems(rawShapes, params, {}, { seriesDefs, formulaSummary });
 }

@@ -1,4 +1,4 @@
-import { resolvePenIndex, getPenStrokeWidthCm } from '../pens';
+import { resolvePenIndex, getPenStrokeWidthCm, describePenRule } from '../pens';
 
 export function degToRad(deg) {
   return (deg * Math.PI) / 180;
@@ -170,7 +170,7 @@ export function fitPolylinesToPaper(polylines, widthCm, heightCm, marginRatio = 
  * Given raw generated shapes, assign pens, compute fills, and package into the
  * standard Rad Lines iteration item format used by Polygons, FormulaPlotter, and exports.
  */
-export function finalizeAlgorithmItems(rawShapes, params, errors = {}) {
+export function finalizeAlgorithmItems(rawShapes, params, errors = {}, meta = {}) {
   const {
     width,
     height,
@@ -244,13 +244,28 @@ export function finalizeAlgorithmItems(rawShapes, params, errors = {}) {
       ? lerpColor(fillStartColor, fillEndColor, t)
       : 'none';
 
+    const safeScale = Number.isFinite(raw.scale) ? raw.scale : 0;
+    const safeRadius = Number.isFinite(raw.radius) ? raw.radius : 0;
+    const safeRotation = Number.isFinite(raw.rotation) ? raw.rotation : 0;
+    const safeX = Number.isFinite(raw.x) ? raw.x : width / 2;
+    const safeY = Number.isFinite(raw.y) ? raw.y : height / 2;
+
     items.push({
       i,
-      scale: Number.isFinite(raw.scale) ? raw.scale : 0,
-      radius: Number.isFinite(raw.radius) ? raw.radius : 0,
-      rotation: Number.isFinite(raw.rotation) ? raw.rotation : 0,
-      x: Number.isFinite(raw.x) ? raw.x : width / 2,
-      y: Number.isFinite(raw.y) ? raw.y : height / 2,
+      scale: safeScale,
+      radius: safeRadius,
+      rotation: safeRotation,
+      x: safeX,
+      y: safeY,
+      metrics: {
+        scale: safeScale,
+        radius: safeRadius,
+        rotation: safeRotation,
+        x: safeX,
+        y: safeY,
+        ...(raw.metrics || {}),
+        penLayer: penIndex + 1,
+      },
       penIndex,
       penId: pen.id,
       penColor: pen.color,
@@ -265,10 +280,17 @@ export function finalizeAlgorithmItems(rawShapes, params, errors = {}) {
     });
   }
 
+  const penRule = describePenRule({ pens: safePens, penMode, penStep, penFormula, quantity: total });
+  const formulaSummary = meta.formulaSummary
+    ? { ...meta.formulaSummary, penRule }
+    : null;
+
   return {
     items,
     errors: outErrors,
     penCounts,
     useRadial: false,
+    seriesDefs: meta.seriesDefs || null,
+    formulaSummary,
   };
 }

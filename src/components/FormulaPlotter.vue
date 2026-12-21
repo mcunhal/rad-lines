@@ -2,7 +2,9 @@
   <div class="formula-plotter">
     <div class="plotter-header">
       <div class="plotter-title-group">
-        <span class="plotter-title">Formula Plots vs Iteration (<code>i = 0..{{ Math.max(0, items.length - 1) }}</code>)</span>
+        <span class="plotter-title">
+          Formula &amp; Metric Plots (<code>i = 0..{{ Math.max(0, items.length - 1) }}</code>)
+        </span>
         <div class="plotter-modes">
           <button
             type="button"
@@ -23,11 +25,18 @@
             @click="viewMode = 'xy'"
           >XY Path</button>
         </div>
+        <button
+          v-if="formulaSummary"
+          type="button"
+          class="formula-toggle-btn"
+          :class="{ active: showFullFormula }"
+          @click="showFullFormula = !showFullFormula"
+        >{{ showFullFormula ? 'Hide Full Formula' : 'Show Full Formula' }}</button>
       </div>
 
       <div class="series-toggles" v-if="viewMode !== 'xy'">
         <label
-          v-for="s in seriesDefs"
+          v-for="s in activeSeriesDefs"
           :key="s.key"
           class="series-pill"
           :class="{ checked: selectedKeys.includes(s.key) }"
@@ -44,14 +53,60 @@
       </div>
     </div>
 
+    <!-- Full Formula with Symbolic Form + All Parameters & Imposed Formulas Substituted -->
+    <div v-if="formulaSummary && showFullFormula" class="full-formula-card">
+      <div class="formula-card-head">
+        <span class="formula-card-title">{{ formulaSummary.title }}</span>
+        <div class="formula-view-tabs">
+          <button
+            type="button"
+            class="ftab-btn"
+            :class="{ active: formulaDisplay === 'both' }"
+            @click="formulaDisplay = 'both'"
+          >Both</button>
+          <button
+            type="button"
+            class="ftab-btn"
+            :class="{ active: formulaDisplay === 'substituted' }"
+            @click="formulaDisplay = 'substituted'"
+          >Substituted</button>
+          <button
+            type="button"
+            class="ftab-btn"
+            :class="{ active: formulaDisplay === 'symbolic' }"
+            @click="formulaDisplay = 'symbolic'"
+          >Symbolic</button>
+        </div>
+      </div>
+
+      <div v-if="(formulaDisplay === 'both' || formulaDisplay === 'symbolic') && formulaSummary.symbolic && formulaSummary.symbolic.length" class="formula-block">
+        <span class="formula-tag tag-sym">Form</span>
+        <div class="formula-lines">
+          <div v-for="(line, li) in formulaSummary.symbolic" :key="'sym-' + li" class="formula-line sym-line">{{ line }}</div>
+        </div>
+      </div>
+
+      <div v-if="(formulaDisplay === 'both' || formulaDisplay === 'substituted') && formulaSummary.substituted && formulaSummary.substituted.length" class="formula-block">
+        <span class="formula-tag tag-sub">Active</span>
+        <div class="formula-lines">
+          <div v-for="(line, li) in formulaSummary.substituted" :key="'sub-' + li" class="formula-line sub-line">{{ line }}</div>
+        </div>
+      </div>
+
+      <div v-if="formulaSummary.penRule" class="formula-block">
+        <span class="formula-tag tag-pen">Pen</span>
+        <div class="formula-lines">
+          <div class="formula-line pen-line">{{ formulaSummary.penRule }}</div>
+        </div>
+      </div>
+    </div>
+
     <!-- Live Readout for Inspected / Active Iteration -->
     <div class="plotter-readout" v-if="inspectedItem">
       <span class="readout-badge">i = {{ inspectedItem.i }}</span>
-      <span>Scale: <strong>{{ fmt(inspectedItem.scale) }}</strong> cm</span>
-      <span>Radius: <strong>{{ fmt(inspectedItem.radius) }}</strong> cm</span>
-      <span>Rot: <strong>{{ fmt(inspectedItem.rotation) }}</strong>°</span>
-      <span>X: <strong>{{ fmt(inspectedItem.x) }}</strong> cm</span>
-      <span>Y: <strong>{{ fmt(inspectedItem.y) }}</strong> cm</span>
+      <span v-for="s in readoutSeries" :key="'ro-' + s.key" class="readout-item">
+        {{ s.label }}: <strong>{{ fmt(getValue(inspectedItem, s.key)) }}</strong><span v-if="s.unit"> {{ s.unit }}</span>
+      </span>
       <span class="readout-pen">
         <span class="pen-swatch-mini" :style="{ backgroundColor: inspectedItem.penColor }"></span>
         L{{ inspectedItem.penIndex + 1 }} ({{ inspectedItem.penWidthMm }}mm)
@@ -242,13 +297,13 @@
 <script>
 import { scaleLinear, line, curveStepAfter } from 'd3';
 
-const SERIES_DEFS = [
-  { key: 'scale', label: 'Scale', unit: 'cm', color: '#38bdf8', errorKey: 'scale' },
-  { key: 'rotation', label: 'Rotation', unit: '°', color: '#f472b6', errorKey: 'rotation' },
-  { key: 'x', label: 'X Pos', unit: 'cm', color: '#4ade80', errorKey: 'x' },
-  { key: 'y', label: 'Y Pos', unit: 'cm', color: '#fbbf24', errorKey: 'y' },
-  { key: 'radius', label: 'Radius', unit: 'cm', color: '#a78bfa', errorKey: 'scale' },
-  { key: 'penLayer', label: 'Pen Layer', unit: '#', color: '#fb7185', errorKey: 'pen', isStep: true },
+const FALLBACK_SERIES_DEFS = [
+  { key: 'scale', label: 'Scale', unit: 'cm', color: '#38bdf8', errorKey: 'scale', defaultSelected: true },
+  { key: 'rotation', label: 'Rotation', unit: '°', color: '#f472b6', errorKey: 'rotation', defaultSelected: true },
+  { key: 'x', label: 'X Pos', unit: 'cm', color: '#4ade80', errorKey: 'x', defaultSelected: true },
+  { key: 'y', label: 'Y Pos', unit: 'cm', color: '#fbbf24', errorKey: 'y', defaultSelected: true },
+  { key: 'radius', label: 'Radius', unit: 'cm', color: '#a78bfa', errorKey: 'scale', defaultSelected: false },
+  { key: 'penLayer', label: 'Pen Layer', unit: '#', color: '#fb7185', errorKey: 'pen', isStep: true, defaultSelected: false },
 ];
 
 export default {
@@ -256,24 +311,42 @@ export default {
   props: {
     items: { type: Array, default: () => [] },
     errors: { type: Object, default: () => ({}) },
+    seriesDefs: { type: Array, default: null },
+    formulaSummary: { type: Object, default: null },
     visibleCount: { type: Number, default: 25 },
     paperWidth: { type: Number, default: 21 },
     paperHeight: { type: Number, default: 29.7 },
   },
   data() {
     return {
-      seriesDefs: SERIES_DEFS,
       selectedKeys: ['scale', 'rotation', 'x', 'y'],
+      lastSchemaSignature: '',
       viewMode: 'separate', // 'separate' | 'overlay' | 'xy'
+      showFullFormula: true,
+      formulaDisplay: 'both', // 'both' | 'substituted' | 'symbolic'
       hoveredIndex: null,
       chartW: 260,
-      chartH: 108,
+      chartH: 102,
       overlayW: 720,
-      overlayH: 150,
-      pad: { top: 10, right: 12, bottom: 18, left: 40 },
+      overlayH: 145,
+      pad: { top: 10, right: 12, bottom: 18, left: 42 },
     };
   },
   computed: {
+    activeSeriesDefs() {
+      return Array.isArray(this.seriesDefs) && this.seriesDefs.length > 0
+        ? this.seriesDefs
+        : FALLBACK_SERIES_DEFS;
+    },
+    schemaSignature() {
+      return this.activeSeriesDefs.map((s) => s.key).join('|');
+    },
+    readoutSeries() {
+      const selected = this.activeSeriesDefs.filter(
+        (s) => s.key !== 'penLayer' && this.selectedKeys.includes(s.key)
+      );
+      return selected.length > 0 ? selected : this.activeSeriesDefs.slice(0, 4);
+    },
     activeIndex() {
       if (this.hoveredIndex !== null && this.items[this.hoveredIndex]) {
         return this.hoveredIndex;
@@ -307,7 +380,7 @@ export default {
         .domain([0, this.xDomainMax])
         .range([this.pad.left, this.chartW - this.pad.right]);
 
-      return this.seriesDefs
+      return this.activeSeriesDefs
         .filter((s) => this.selectedKeys.includes(s.key))
         .map((s) => {
           const vals = this.items.map((it) => this.getValue(it, s.key));
@@ -353,7 +426,7 @@ export default {
 
           return {
             ...s,
-            error: this.errors && this.errors[s.errorKey] ? this.errors[s.errorKey] : '',
+            error: s.errorKey && this.errors && this.errors[s.errorKey] ? this.errors[s.errorKey] : '',
             minVal,
             maxVal,
             points: pts,
@@ -368,7 +441,7 @@ export default {
         .domain([0, this.xDomainMax])
         .range([this.pad.left, this.overlayW - this.pad.right]);
 
-      return this.seriesDefs
+      return this.activeSeriesDefs
         .filter((s) => this.selectedKeys.includes(s.key))
         .map((s) => {
           const vals = this.items.map((it) => this.getValue(it, s.key));
@@ -434,9 +507,28 @@ export default {
       return gen(this.xyPoints) || '';
     },
   },
+  watch: {
+    schemaSignature: {
+      immediate: true,
+      handler(sig) {
+        if (sig === this.lastSchemaSignature) return;
+        this.lastSchemaSignature = sig;
+        const defaults = this.activeSeriesDefs
+          .filter((s) => s.defaultSelected)
+          .map((s) => s.key);
+        this.selectedKeys = defaults.length > 0
+          ? defaults
+          : this.activeSeriesDefs.slice(0, 4).map((s) => s.key);
+      },
+    },
+  },
   methods: {
     getValue(item, key) {
+      if (!item) return 0;
       if (key === 'penLayer') return item.penIndex + 1;
+      if (item.metrics && item.metrics[key] !== undefined) {
+        return Number(item.metrics[key]) || 0;
+      }
       return Number(item[key]) || 0;
     },
     overlayY(normVal) {
@@ -447,12 +539,15 @@ export default {
     },
     fmt(v) {
       if (!Number.isFinite(v)) return '—';
-      return Math.abs(v) >= 100 ? v.toFixed(1) : v.toFixed(2);
+      if (Math.abs(v) >= 100) return v.toFixed(1);
+      if (Math.abs(v) > 0 && Math.abs(v) < 0.05) return v.toFixed(4);
+      return v.toFixed(2);
     },
     fmtShort(v) {
       if (!Number.isFinite(v)) return '';
       if (Math.abs(v) >= 1000) return `${(v / 1000).toFixed(1)}k`;
       if (Math.abs(v) >= 100) return v.toFixed(0);
+      if (Math.abs(v) > 0 && Math.abs(v) < 0.1) return v.toFixed(3);
       return v.toFixed(1);
     },
     indexFromEvent(event, viewBoxW) {
@@ -485,6 +580,8 @@ export default {
   border-top: 1px solid #3c3c3c;
   padding: 8px 12px;
   flex-shrink: 0;
+  max-height: 44vh;
+  overflow-y: auto;
 }
 
 .plotter-header {
@@ -499,7 +596,7 @@ export default {
 .plotter-title-group {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -520,7 +617,8 @@ export default {
   overflow: hidden;
 }
 
-.mode-btn {
+.mode-btn,
+.formula-toggle-btn {
   background: transparent;
   color: #bbb;
   border: none;
@@ -531,6 +629,118 @@ export default {
     background: #1c76e1;
     color: #fff;
   }
+}
+
+.formula-toggle-btn {
+  background: #2b2b2b;
+  border: 1px solid #4a4a4a;
+  border-radius: 4px;
+  &.active {
+    background: #334155;
+    border-color: #60a5fa;
+    color: #e0f2fe;
+  }
+}
+
+.full-formula-card {
+  background: #181a1f;
+  border: 1px solid #353b48;
+  border-radius: 4px;
+  padding: 6px 9px;
+  margin-bottom: 6px;
+}
+
+.formula-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.formula-card-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: #93c5fd;
+}
+
+.formula-view-tabs {
+  display: flex;
+  background: #252830;
+  border: 1px solid #3d4352;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.ftab-btn {
+  background: transparent;
+  color: #9ca3af;
+  border: none;
+  font-size: 10px;
+  padding: 1px 6px;
+  cursor: pointer;
+  &.active {
+    background: #1c76e1;
+    color: #fff;
+  }
+}
+
+.formula-block {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 3px;
+}
+
+.formula-tag {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 3px;
+  min-width: 44px;
+  text-align: center;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.tag-sym {
+  background: #312e81;
+  color: #c7d2fe;
+}
+
+.tag-sub {
+  background: #064e3b;
+  color: #a7f3d0;
+}
+
+.tag-pen {
+  background: #4c1d95;
+  color: #ddd6fe;
+}
+
+.formula-lines {
+  flex: 1;
+  min-width: 0;
+}
+
+.formula-line {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.sym-line {
+  color: #cbd5e1;
+}
+
+.sub-line {
+  color: #fde68a;
+}
+
+.pen-line {
+  color: #e9d5ff;
 }
 
 .series-toggles {
@@ -574,7 +784,7 @@ export default {
   background: #282828;
   border-radius: 4px;
   padding: 3px 8px;
-  margin-bottom: 7px;
+  margin-bottom: 6px;
   strong {
     color: #fff;
     font-family: monospace;
@@ -658,13 +868,13 @@ export default {
 
 .chart-svg {
   width: 100%;
-  height: 105px;
+  height: 98px;
   display: block;
   cursor: crosshair;
 }
 
 .overlay-svg {
-  height: 148px;
+  height: 142px;
   background: #272727;
   border: 1px solid #3b3b3b;
   border-radius: 4px;

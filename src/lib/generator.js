@@ -12,7 +12,7 @@ import {
 } from 'd3';
 import Randoma from 'randoma';
 import math from './math';
-import { resolvePenIndex, getPenStrokeWidthCm } from './pens';
+import { resolvePenIndex, getPenStrokeWidthCm, describePenRule } from './pens';
 
 const curveMap = {
   curveBasis,
@@ -350,6 +350,14 @@ export function generateIterations(params) {
       rotation: rEval.value,
       x: xEval.value,
       y: yEval.value,
+      metrics: {
+        scale: sEval.value,
+        radius: effectiveRadius,
+        rotation: rEval.value,
+        x: xEval.value,
+        y: yEval.value,
+        penLayer: penRes.penIndex + 1,
+      },
       penIndex: penRes.penIndex,
       penId: pen.id,
       penColor: pen.color,
@@ -362,10 +370,73 @@ export function generateIterations(params) {
     });
   }
 
+  const sf = String(scaleFormula || '0').trim();
+  const rf = String(rotationFormula || '0').trim();
+  const xf = String(xPositionFormula || 'w/2').trim();
+  const yf = String(yPositionFormula || 'h/2').trim();
+  const stepDeg = (Number(maxAngle) / Math.max(1, Math.floor(sides))).toFixed(2).replace(/\.00$/, '');
+  const penRule = describePenRule({ pens: safePens, penMode, penStep, penFormula, quantity: safeQuantity });
+
+  let formulaSummary;
+  if (hasCustomPath) {
+    formulaSummary = {
+      title: 'Rad Lines — Custom SVG Path Affine Transform',
+      symbolic: [
+        'x\'(p, i) = (p_x · S(i))·cos(R(i)) − (p_y · S(i))·sin(R(i)) + X(i)',
+        'y\'(p, i) = (p_x · S(i))·sin(R(i)) + (p_y · S(i))·cos(R(i)) + Y(i)',
+      ],
+      substituted: [
+        `x'(p, i) = (p_x · (${sf}))·cos((${rf})°) − (p_y · (${sf}))·sin((${rf})°) + (${xf})`,
+        `y'(p, i) = (p_x · (${sf}))·sin((${rf})°) + (p_y · (${sf}))·cos((${rf})°) + (${yf})`,
+        `Domain: i ∈ [0..${safeQuantity - 1}], w = ${width} cm, h = ${height} cm, curve = ${curve}(${roundness})`,
+      ],
+      penRule,
+    };
+  } else if (useRadial) {
+    formulaSummary = {
+      title: 'Rad Lines — Randomized Radial Polar Curve',
+      symbolic: [
+        'r_k(i) = rand_seed(r_min, r_max) + S(i)',
+        'θ_k(i) = (Δα / N_s)·k + α_0 + R(i),   center = (w/2, h/2)',
+      ],
+      substituted: [
+        `r_k(i) = rand_${seed}(${minRadius}, ${maxRadius}) + (${sf})   [cm]`,
+        `θ_k(i) = ${stepDeg}°·k + ${minAngle}° + (${rf})°   for k = 0..${sides}`,
+        `center = (${(width / 2).toFixed(2)}, ${(height / 2).toFixed(2)}) cm,  i ∈ [0..${safeQuantity - 1}], curve = ${curve}(${roundness})`,
+      ],
+      penRule,
+    };
+  } else {
+    formulaSummary = {
+      title: 'Rad Lines — Parametric Polygon Iteration',
+      symbolic: [
+        'R(i) = r_min + S(i),   θ_k(i) = (Δα / N_s)·k + α_0 + R_rot(i)',
+        'x_k(i) = X(i) + R(i)·sin(θ_k(i)),   y_k(i) = Y(i) + R(i)·cos(θ_k(i))',
+      ],
+      substituted: [
+        `x_k(i) = (${xf}) + [${minRadius} + (${sf})] · sin(${stepDeg}°·k + ${minAngle}° + (${rf})°)`,
+        `y_k(i) = (${yf}) + [${minRadius} + (${sf})] · cos(${stepDeg}°·k + ${minAngle}° + (${rf})°)`,
+        `Params: k = 0..${sides - 1}, i ∈ [0..${safeQuantity - 1}], w = ${width} cm, h = ${height} cm, curve = ${curve}(${roundness})`,
+      ],
+      penRule,
+    };
+  }
+
+  const seriesDefs = [
+    { key: 'scale', label: 'Scale', unit: 'cm', color: '#38bdf8', errorKey: 'scale', defaultSelected: true },
+    { key: 'rotation', label: 'Rotation', unit: '°', color: '#f472b6', errorKey: 'rotation', defaultSelected: true },
+    { key: 'x', label: 'X Pos', unit: 'cm', color: '#4ade80', errorKey: 'x', defaultSelected: true },
+    { key: 'y', label: 'Y Pos', unit: 'cm', color: '#fbbf24', errorKey: 'y', defaultSelected: true },
+    { key: 'radius', label: 'Radius', unit: 'cm', color: '#a78bfa', errorKey: 'scale', defaultSelected: false },
+    { key: 'penLayer', label: 'Pen Layer', unit: '#', color: '#fb7185', errorKey: 'pen', isStep: true, defaultSelected: false },
+  ];
+
   return {
     items,
     errors,
     penCounts,
     useRadial,
+    seriesDefs,
+    formulaSummary,
   };
 }

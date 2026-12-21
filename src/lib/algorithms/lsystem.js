@@ -199,6 +199,12 @@ export function generateLSystem(params) {
         rotation: d * angle,
         x: stats.cx,
         y: stats.cy,
+        metrics: {
+          segLen: totalLen,
+          verts: allPts.length,
+          heading: d * angle,
+          distCenter: Math.hypot(stats.cx - width / 2, stats.cy - height / 2),
+        },
         closed: false,
         polylines: fitted,
         pathD: multiPolylinesToPathD(fitted, false),
@@ -254,6 +260,12 @@ export function generateLSystem(params) {
         rotation: stats.angle,
         x: stats.cx,
         y: stats.cy,
+        metrics: {
+          segLen: len,
+          verts: flatPts.length,
+          heading: stats.angle,
+          distCenter: Math.hypot(stats.cx - width / 2, stats.cy - height / 2),
+        },
         closed: false,
         polylines: chunkPolys,
         pathD: multiPolylinesToPathD(chunkPolys, false),
@@ -261,5 +273,28 @@ export function generateLSystem(params) {
     }
   }
 
-  return finalizeAlgorithmItems(rawShapes, params);
+  const compactRules = String(rulesText).replace(/\n+/g, ' ; ');
+  const formulaSummary = {
+    title: `L-System Rewriting Grammar & Turtle (${preset.label})`,
+    symbolic: [
+      'ω₀ = Axiom,   ω_{d+1} = Rewrite(ω_d, Rules)',
+      'Turtle: (x_{k+1}, y_{k+1}) = (x_k + L·cos θ_k, y_k + L·sin θ_k),   θ_{k+1} = θ_k ± δ',
+    ],
+    substituted: [
+      `ω₀ = "${axiom}",   Rules: { ${compactRules} }   (draw: "${drawSymbols}")`,
+      `δ = ${angle}°,  θ₀ = ${startAngle}°,  depth D = ${depth},  mode = ${renderMode}`,
+    ],
+  };
+
+  const seriesDefs = [
+    { key: 'segLen', label: 'Path Length', unit: 'cm', color: '#38bdf8', defaultSelected: true },
+    { key: 'verts', label: 'Vertices', unit: 'pts', color: '#f472b6', defaultSelected: true },
+    { key: 'heading', label: 'Heading', unit: '°', color: '#4ade80', defaultSelected: true },
+    { key: 'distCenter', label: 'Dist Center', unit: 'cm', color: '#fbbf24', defaultSelected: true },
+    { key: 'x', label: 'Mean X', unit: 'cm', color: '#a78bfa', defaultSelected: false },
+    { key: 'y', label: 'Mean Y', unit: 'cm', color: '#2dd4bf', defaultSelected: false },
+    { key: 'penLayer', label: 'Pen Layer', unit: '#', color: '#fb7185', isStep: true, defaultSelected: false },
+  ];
+
+  return finalizeAlgorithmItems(rawShapes, params, {}, { seriesDefs, formulaSummary });
 }
