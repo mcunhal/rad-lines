@@ -22,9 +22,10 @@
       </div>
     </div>
     <div class="control-header">
-      <input class="control-text-input" type="text" :value="value" @change="onInput">
+      <input class="control-text-input" :class="{ 'has-error': !!error }" type="text" :placeholder="placeholder" :value="value" @input="onInput" @change="onInput">
       <a v-if="showReset" class="btn" @click="$emit('reset')">reset</a>
     </div>
+    <div v-if="error" class="formula-error">{{ error }}</div>
   </div>
 </template>
 
@@ -60,6 +61,14 @@ export default {
     showReset: {
       type: Boolean,
       default: false
+    },
+    placeholder: {
+      type: String,
+      default: ''
+    },
+    error: {
+      type: String,
+      default: ''
     }
   },
   methods: {
@@ -75,5 +84,15 @@ export default {
     width: 280px;
     text-align: left;
     padding: 10px;
+  }
+  .control-text-input.has-error {
+    border-color: #ef4444 !important;
+  }
+  .formula-error {
+    margin-top: 4px;
+    font-size: 11px;
+    color: #fca5a5;
+    line-height: 1.3;
+    word-break: break-word;
   }
 </style>

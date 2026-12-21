@@ -31,17 +31,21 @@ export default {
     title: {
       type: String,
       default: ''
+    },
+    defaultOpen: {
+      type: Boolean,
+      default: false
     }
   },
   data () {
     return {
-      isGroupOpened: false
+      isGroupOpened: this.defaultOpen
     }
   },
   mounted () {
     if (this.title) {
       const state = this.getCollapseState()
-      if (state) {
+      if (state && typeof state[this.title] === 'boolean') {
         this.isGroupOpened = state[this.title]
       }
     }

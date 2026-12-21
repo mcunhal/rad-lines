@@ -1,14 +1,55 @@
 import queryState from 'query-state';
+import { detectPreset, parseStrokeWidthToMm } from './lib/paperSizes';
+import { PEN_PALETTE_PRESETS } from './lib/pens';
 
 export const qs = queryState({}, { useSearch: true });
 
 const currentStateFromQuery = qs.get();
 
-export const defaultScaleFormula = 'i+i*7';
+export const defaultScaleFormula = 'i * 0.25';
 export const defaultRotationFormula = '10*sin(i/2)';
-export const defaultXPositionFormula = '400';
-export const defaultYPositionFormula = '400';
-const icon = (icon, width = '22', height = '22') => ({ icon, width, height })
+export const defaultXPositionFormula = 'w/2';
+export const defaultYPositionFormula = 'h/2';
+export const defaultPenFormula = 'mod(i, p) + 1';
+
+const icon = (iconName, width = '22', height = '22') => ({ icon: iconName, width, height });
+
+function parseInitialPens(queryObj) {
+  if (queryObj.pens) {
+    try {
+      const parsed = JSON.parse(queryObj.pens);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map((p, idx) => ({
+          id: p.id || `pen-${idx + 1}`,
+          name: p.name || `Pen ${idx + 1}`,
+          color: p.color || '#000000',
+          widthMm: Number.isFinite(Number(p.widthMm)) && Number(p.widthMm) > 0 ? Number(p.widthMm) : 0.4,
+          visible: p.visible !== false,
+          range: p.range || '',
+        }));
+      }
+    } catch (e) {
+      // Fall back to default
+    }
+  }
+  const color = queryObj.scolor || '#111111';
+  const widthMm = queryObj.swidth !== undefined ? parseStrokeWidthToMm(String(queryObj.swidth), 0.4) : 0.4;
+  return [
+    {
+      ...PEN_PALETTE_PRESETS.single[0],
+      color,
+      widthMm,
+    },
+  ];
+}
+
+// Paper dimensions in real centimeters (default: ISO A4 Portrait 21.0 x 29.7 cm)
+const rawW = Number(currentStateFromQuery.pwidth);
+const rawH = Number(currentStateFromQuery.pheight);
+// Handle legacy pixel query params (e.g. > 500) gracefully by keeping cm defaults if unitless legacy
+const initialWidthCm = Number.isFinite(rawW) && rawW > 0 && rawW <= 500 ? rawW : 21.0;
+const initialHeightCm = Number.isFinite(rawH) && rawH > 0 && rawH <= 500 ? rawH : 29.7;
+const detectedPaper = detectPreset(initialWidthCm, initialHeightCm);
 
 export const appState = {
   scaleFormula: currentStateFromQuery.sf || defaultScaleFormula,
@@ -23,55 +64,62 @@ export const appState = {
       ? String(currentStateFromQuery.ypos)
       : defaultYPositionFormula,
   paper: {
-    width: currentStateFromQuery.pwidth || 800,
-    height: currentStateFromQuery.pheight  || 800,
+    preset: currentStateFromQuery.preset || detectedPaper.presetId,
+    orientation: currentStateFromQuery.orient || detectedPaper.orientation,
+    width: initialWidthCm,
+    height: initialHeightCm,
     color: currentStateFromQuery.pcolor || null,
+    showGrid: false,
   },
   seed: {
-    value: currentStateFromQuery.seed || 10,
+    value: Number(currentStateFromQuery.seed) || 10,
   },
   angle: {
     leftIcon: icon('angle-short'),
     rightIcon: icon('angle-wide'),
-    min: currentStateFromQuery.mina || 0,
-    max: currentStateFromQuery.maxa || 360,
+    min: currentStateFromQuery.mina !== undefined ? Number(currentStateFromQuery.mina) : 0,
+    max: currentStateFromQuery.maxa !== undefined ? Number(currentStateFromQuery.maxa) : 360,
   },
   sides: {
     leftIcon: icon('triangle-large'),
     rightIcon: icon('hexagon'),
-    value: currentStateFromQuery.sd || 5,
+    value: Number(currentStateFromQuery.sd) || 5,
   },
   quantity: {
     leftIcon: icon('square'),
     rightIcon: icon('squares'),
-    value: currentStateFromQuery.qt || 25,
+    value: Number(currentStateFromQuery.qt) || 25,
   },
   randomize: {
-    value: currentStateFromQuery.rd || false,
+    value: Boolean(currentStateFromQuery.rd) || false,
   },
   roundness: {
     leftIcon: icon('line-sharp'),
     rightIcon: icon('line-curve'),
-    value: currentStateFromQuery.rn || 0.8,
+    value: currentStateFromQuery.rn !== undefined ? Number(currentStateFromQuery.rn) : 0.8,
     enabled: true,
   },
   radius: {
     leftIcon: icon('triangle'),
     rightIcon: icon('triangle-large'),
-    min: currentStateFromQuery.minrd || 20,
-    max: currentStateFromQuery.maxrd || 50,
+    min: currentStateFromQuery.minrd !== undefined ? Number(currentStateFromQuery.minrd) : 1.0,
+    max: currentStateFromQuery.maxrd !== undefined ? Number(currentStateFromQuery.maxrd) : 2.5,
   },
   fill: {
-    enabled: currentStateFromQuery.fe || false,
+    enabled: Boolean(currentStateFromQuery.fe) || false,
     startColor: currentStateFromQuery.fsc || '#ff0000',
     endColor: currentStateFromQuery.fec || '#0000ff',
   },
-  stroke: {
-    color: currentStateFromQuery.scolor || '#000000',
-    width:
-      currentStateFromQuery.swidth !== undefined
-        ? String(currentStateFromQuery.swidth)
-        : '0.4mm',
+  pens: parseInitialPens(currentStateFromQuery),
+  penMode: currentStateFromQuery.pmode || 'cycle',
+  penStep: Number(currentStateFromQuery.pstep) || 1,
+  penFormula: currentStateFromQuery.pformula || defaultPenFormula,
+  playback: {
+    fps: 10,
+    loop: true,
+    stepMode: 'cumulative', // 'cumulative' | 'single'
+    highlightLatest: true,
+    showFormulaPlots: true,
   },
   curve: {
     selected: currentStateFromQuery.cv || 'curveCardinalClosed',

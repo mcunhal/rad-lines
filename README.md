@@ -1,41 +1,31 @@
-# Rad Lines
+# Rad Lines (Plotter Edition)
 
-> **This tool has moved!** Rad Lines is now hosted at **[drawingbots.com/tools/rad-lines](https://drawingbots.com/tools/rad-lines/)**. The old GitHub Pages URL (`msurguy.github.io/rad-lines`) now shows a notice and redirects there — the `docs/` folder in this repo contains that redirect page, not the app. Rebuilding with `yarn build` would overwrite it with the old app, so don't rebuild unless you intend to undo the redirect.
+Fork of [msurguy/rad-lines](https://github.com/msurguy/rad-lines) enhanced for physical pen plotting, formula analysis, multi-pen layered SVGs, and step-by-step animation export.
 
-Rad Lines: Create Plotter-Friendly SVG Patterns Instantly
+## Added Features
 
-Design unique, plotter-ready SVG patterns with customizable shapes, rotation formulas, and more. Instantly download your creations for use with CNC, laser cutters, or drawing robots.
-
-# Interface demo
-
-![Video](demo/polygontool.gif)
-
-# Samples
-
-Here are some samples of artworks created with this tool:
-
-![Sample 1](demo/sample-1.png)
-![Sample 2](demo/sample-2.png)
-![Sample 3](demo/sample-3.png)
-![Sample 4](demo/sample-4.png)
-
-# Support Creator
-
-If you find this tool useful, I'd like to encourage you to support my efforts by buying me coffee or giving any other amount on these platforms:
-
-- Patreon: https://www.patreon.com/msurguy
-- Open Collective: https://opencollective.com/drawingbots-community
-- Ko-Fi: https://ko-fi.com/msurguy
+- **Formula Plots vs Iteration**: Interactive live charts (`Separate`, `Overlay (0-1)`, and `XY Path` trajectory) plotting Scale, Rotation, X/Y Position, Radius, and Pen Layer across every iteration `i`, synchronized with step-by-step scrubbing.
+- **Real Physical Units (cm) & ISO Paper Templates**: Canvas sizing in real centimeters up to `200 cm` (slider) / `500 cm` (numeric input) with ISO `A0–A7`, `B3–B5`, `C4–C5`, Square, and US Letter/Tabloid presets, Portrait/Landscape orientation, Fit / `1:1` zoom, and an optional non-exported `1 cm` visual grid.
+- **True Physical Pen Nib Scaling**: Pen widths are configured in millimeters (`mm`) and rendered/exported proportionally to the physical `cm` paper size (`width="...cm" height="...cm" viewBox="0 0 w h"`).
+- **Multi-Pen & Layered Plotter SVG Export**: Define multiple pens with custom name, color, and nib thickness (`mm`), switch pens between iterations via `Cycle every K`, `Equal bands`, `Custom ranges`, or a `Pen Formula`, and export either a single Inkscape/AxiDraw layered SVG (`inkscape:groupmode="layer"`) or separate SVGs per pen layer.
+- **Step-by-Step Playback & Animation Export**: Scrub or animate iterations step-by-step (`Cumulative` or `Single step`, configurable FPS, loop, keyboard shortcuts `Space` / `←` / `→`) and export animations as **Animated GIF**, **WebM Video**, or **Animated SVG**.
 
 ## Build Setup
 
-``` bash
+```bash
 # install dependencies
-yarn install
+npm install
 
 # serve with hot reload
-yarn run dev
+npm run dev
 
-# build for production with minification
-yarn run build
+# build for production (outputs to docs/)
+npm run build
+
+# preview production build
+npm run serve
 ```
+
+## Credits
+
+Original Rad Lines created by [Maks Surguy (@msurguy)](https://github.com/msurguy/rad-lines).

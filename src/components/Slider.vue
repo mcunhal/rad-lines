@@ -6,8 +6,8 @@
       </div>
       <div class="control-label">
         <div class="control-output">
-          <input :disabled="disabled" type="text" :value="value" @change="onInput">
-        </div>{{ label }}
+          <input :disabled="disabled" type="number" :step="step" :min="min" :max="hardMax || max" :value="value" @change="onTextChange">
+        </div>{{ label }}<span v-if="unit" class="ml-1 text-muted">({{ unit }})</span>
       </div>
       <div>
         <svgicon v-if="rightIcon" :name="rightIcon.icon" :width="rightIcon.width" :height="rightIcon.height" color="#FFFFFF" :fill="false"></svgicon>
@@ -41,6 +41,14 @@ export default {
       type: Number,
       default: 100
     },
+    hardMax: {
+      type: Number,
+      default: null
+    },
+    unit: {
+      type: String,
+      default: ''
+    },
     step: {
       type: Number,
       default: 1
@@ -56,14 +64,23 @@ export default {
   },
   methods: {
     onInput ($event) {
-      if ($event.target.value > this.min) {
-        this.$emit('input', $event.target.value)
-      } else {
+      const num = parseFloat($event.target.value)
+      if (!Number.isFinite(num)) {
         this.$emit('input', this.min)
+        return
       }
-      if ($event.target.value < this.min) {
+      const clamped = Math.max(this.min, num)
+      this.$emit('input', clamped)
+    },
+    onTextChange ($event) {
+      const num = parseFloat($event.target.value)
+      if (!Number.isFinite(num)) {
         this.$emit('input', this.min)
+        return
       }
+      const upper = this.hardMax !== null ? this.hardMax : this.max
+      const clamped = Math.min(upper, Math.max(this.min, num))
+      this.$emit('input', clamped)
     }
   }
 }

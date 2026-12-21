@@ -1,39 +1,43 @@
 export default {
-  customShape: `<h6> Custom SVG Path</h6><p>You can use contents of SVG path's d="" attribute to create a base shape</p><p>Examples</p>
-   <ul class="pl-3">
-              <li>M2,2 L8,2 L2,5 L8,5 L2,8 L8,8</li>
-              <li>M2,5 S2,-2 4,5 S7,8 8,4</li>
-              <li>M140 20C73 20 20 74 20 140c0 135 136 170 228 303 88-132 229-173 229-303 0-66-54-120-120-120-48 0-90 28-109 69-19-41-60-69-108-69z</li>
-              <li>M 8,223 c 0,0 143,3 185,-181 c 2,-11 -1,-20 1,-33 h 16 c 0,0 -3,17 1,30 c 21,68 -4,242 -204,196 L 8,223 z M 8,230 c 0,0 188,40 196,-160</li>
-            </ul>
-  `,
-  width: `<h6> SVG stroke width</h6><p>You can use SVG width units to specify stroke width</p> <p>Examples:</p>
-            <ul class="pl-3">
-              <li>1px</li>
-              <li>0.4mm</li>
-              <li>2pt</li>
-              <li>0.01in</li>
-              <li>1mm</li>
-            </ul>`,
-  operatorsHelp: `<h6>Formula Field</h6>
-            <p>In this field, <code>i</code> represents the current loop iteration. You can use the following:</p>
-            <p>
-            Operators:<code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>, <code>mod</code><br>
-            Arithmetic:<code>abs</code>, <code>exp</code>, <code>log</code>, <code>sqrt</code>, <code>ceil</code>, <code>floor</code>, <code>random</code>, <code>round</code><br>
-            Trigonometry:<code>tan</code>, <code>sin</code>, <code>cos</code>, <code>acos</code>, <code>asin</code>, <code>atan</code>, <code>atan2</code><br>
-            Statistics:<code>max</code>, <code>min</code><br>
-            Constants:<code>pi</code>, <code>e</code></p>
-            <p>Examples:</p>
-            <ul class="pl-3">
-              <li>
-                <code>
-                  i*20 + sin(i)*random()*100
-                </code>
-              </li>
-              <li>
-                <code>
-                  10i+sin(10i)*pi
-                </code>
-              </li>
-            </ul>`
-}
+  customShape: `<h6>Custom SVG Path</h6>
+    <p>Paste the contents of an SVG path's <code>d=""</code> attribute to use as a base shape (scaled in cm via the Scale Formula).</p>
+    <p>Examples:</p>
+    <ul class="pl-3">
+      <li><code>M-1,-1 L1,-1 L-1,0 L1,0 L-1,1 L1,1</code></li>
+      <li><code>M-2,0 S-2,-3 0,0 S2,3 2,-1</code></li>
+      <li><code>M0,-2 L0.6,-0.6 L2,-0.6 L0.9,0.3 L1.3,1.8 L0,0.9 L-1.3,1.8 L-0.9,0.3 L-2,-0.6 L-0.6,-0.6 Z</code></li>
+    </ul>`,
+  width: `<h6>Pen Tip Width (mm)</h6>
+    <p>Physical pen nib width in millimeters (e.g. <code>0.2</code>, <code>0.4</code>, <code>0.8</code>, <code>1.0</code>). Rendered and exported at exact physical scale relative to the cm paper size.</p>`,
+  operatorsHelp: `<h6>Formula Field (cm / degrees)</h6>
+    <p>Available variables at each iteration:</p>
+    <p>
+      <code>i</code>: iteration index (0 .. n-1)<br>
+      <code>n</code>: total quantity<br>
+      <code>t</code>: normalized progress (0 .. 1)<br>
+      <code>w</code>, <code>h</code>: paper width &amp; height (cm)<br>
+      <code>cx</code>, <code>cy</code>: paper center (w/2, h/2)<br>
+      <code>p</code>: number of pens
+    </p>
+    <p>
+      Operators: <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>, <code>mod</code><br>
+      Math: <code>abs</code>, <code>exp</code>, <code>log</code>, <code>sqrt</code>, <code>ceil</code>, <code>floor</code>, <code>random</code>, <code>round</code><br>
+      Trig: <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>atan2</code> · Constants: <code>pi</code>, <code>e</code>
+    </p>
+    <p>Examples (cm):</p>
+    <ul class="pl-3">
+      <li>Scale: <code>i * 0.25 + sin(i * 0.5) * 0.4</code></li>
+      <li>Rotation: <code>15 * sin(i * pi / 8)</code></li>
+      <li>X Pos: <code>cx + cos(i * 0.4) * 2</code></li>
+      <li>Y Pos: <code>cy + sin(i * 0.4) * 2</code></li>
+    </ul>`,
+  penFormulaHelp: `<h6>Pen Index Formula</h6>
+    <p>Return a 1-based pen index (<code>1</code> .. <code>p</code>) for iteration <code>i</code>. Values wrap around automatically.</p>
+    <p>Examples:</p>
+    <ul class="pl-3">
+      <li><code>mod(i, p) + 1</code> (alternate every step)</li>
+      <li><code>mod(floor(i / 4), p) + 1</code> (groups of 4)</li>
+      <li><code>i &lt; n / 2 ? 1 : 2</code> (first half Pen 1, second half Pen 2)</li>
+      <li><code>sin(i / 2) &gt; 0 ? 1 : 2</code> (sine-wave pen switching)</li>
+    </ul>`,
+};
