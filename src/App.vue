@@ -31,60 +31,81 @@
       <div class="sidebar">
         <div class="controls-wrapper">
           <div class="controls">
-            <!-- Shape & Formulas -->
-            <control-group title="Shape & Formulas" :default-open="true">
-              <toggle label="Randomize Vertices" v-model="appState.randomize.value"></toggle>
-              <text-input
-                :tooltip="helpStrings.customShape"
-                label="Custom SVG Path"
-                placeholder="M-1,-1 L1,-1 L1,1 L-1,1 Z"
-                :error="generated.errors.customPath || ''"
-                v-model="appState.customPath">
-              </text-input>
-              <slider :left-icon="appState.quantity.leftIcon" :right-icon="appState.quantity.rightIcon" :min="1" :max="300" label="Quantity" v-model.number="appState.quantity.value"></slider>
-              <slider :left-icon="appState.sides.leftIcon" :right-icon="appState.sides.rightIcon" :min="3" :max="appState.randomize.value ? 200 : 24" label="Number of Sides" v-model.number="appState.sides.value"></slider>
-              <slider :left-icon="appState.radius.leftIcon" :right-icon="appState.radius.rightIcon" :step="0.1" :min="0" :max="maxRadiusSliderCm" :hard-max="250" unit="cm" label="Min Radius" v-model.number="appState.radius.min"></slider>
+            <!-- Algorithm Selector & Occlusion -->
+            <control-group title="Algorithm & Occlusion" :default-open="true">
+              <algorithm-controls
+                :algorithm="appState.algorithm"
+                :algo-configs="appState.algoConfigs"
+                :occlusion-enabled="appState.occlusion.enabled"
+                :occlusion-order="appState.occlusion.order"
+                @update:algorithm="onAlgorithmChange"
+                @update:occlusionEnabled="appState.occlusion.enabled = $event"
+                @update:occlusionOrder="appState.occlusion.order = $event"
+              />
+            </control-group>
+
+            <!-- Shape & Formulas (contextual per algorithm) -->
+            <control-group v-if="showShapeSection" :title="shapeSectionTitle" :default-open="true">
+              <template v-if="appState.algorithm === 'rad-lines'">
+                <toggle label="Randomize Vertices" v-model="appState.randomize.value"></toggle>
+                <text-input
+                  :tooltip="helpStrings.customShape"
+                  label="Custom SVG Path"
+                  placeholder="M-1,-1 L1,-1 L1,1 L-1,1 Z"
+                  :error="generated.errors.customPath || ''"
+                  v-model="appState.customPath">
+                </text-input>
+              </template>
+              <slider v-if="currentAlgoMeta.usesQuantity" :left-icon="appState.quantity.leftIcon" :right-icon="appState.quantity.rightIcon" :min="1" :max="300" label="Quantity / Steps" v-model.number="appState.quantity.value"></slider>
+              <template v-if="appState.algorithm === 'rad-lines'">
+                <slider :left-icon="appState.sides.leftIcon" :right-icon="appState.sides.rightIcon" :min="3" :max="appState.randomize.value ? 200 : 24" label="Number of Sides" v-model.number="appState.sides.value"></slider>
+              </template>
+              <template v-if="currentAlgoMeta.usesRadFormulas || appState.algorithm === 'differential-growth'">
+                <slider :left-icon="appState.radius.leftIcon" :right-icon="appState.radius.rightIcon" :step="0.1" :min="0" :max="maxRadiusSliderCm" :hard-max="250" unit="cm" :label="appState.algorithm === 'differential-growth' ? 'Initial Radius' : 'Min Radius'" v-model.number="appState.radius.min"></slider>
+              </template>
               <transition name="slide">
-                <slider v-if="appState.randomize.value" :left-icon="appState.radius.leftIcon" :right-icon="appState.radius.rightIcon" :step="0.1" :min="0" :max="maxRadiusSliderCm" :hard-max="250" unit="cm" label="Max Radius" v-model.number="appState.radius.max"></slider>
+                <slider v-if="appState.algorithm === 'rad-lines' && appState.randomize.value" :left-icon="appState.radius.leftIcon" :right-icon="appState.radius.rightIcon" :step="0.1" :min="0" :max="maxRadiusSliderCm" :hard-max="250" unit="cm" label="Max Radius" v-model.number="appState.radius.max"></slider>
               </transition>
-              <slider :left-icon="appState.angle.leftIcon" :right-icon="appState.angle.rightIcon" :step="1" :min="0" :max="360" label="Starting Angle" v-model.number="appState.angle.min"></slider>
-              <slider :left-icon="appState.angle.leftIcon" :right-icon="appState.angle.rightIcon" :step="1" :min="0" :max="360" label="Arc Extent" v-model.number="appState.angle.max"></slider>
-              <text-input
-                :tooltip="helpStrings.operatorsHelp"
-                label="Scale Formula (cm)"
-                :show-reset="true"
-                :error="generated.errors.scale || ''"
-                @reset="resetScaleFormula"
-                v-model="appState.scaleFormula">
-              </text-input>
-              <text-input
-                :tooltip="helpStrings.operatorsHelp"
-                label="Rotation Formula (°)"
-                :show-reset="true"
-                :error="generated.errors.rotation || ''"
-                @reset="resetRotationFormula"
-                v-model="appState.rotationFormula">
-              </text-input>
-              <transition name="slide">
-                <div v-if="!appState.randomize.value">
-                  <text-input
-                    :tooltip="helpStrings.operatorsHelp"
-                    label="X Position Formula (cm)"
-                    :show-reset="true"
-                    :error="generated.errors.x || ''"
-                    @reset="resetXPositionFormula"
-                    v-model="appState.xPositionFormula">
-                  </text-input>
-                  <text-input
-                    :tooltip="helpStrings.operatorsHelp"
-                    label="Y Position Formula (cm)"
-                    :show-reset="true"
-                    :error="generated.errors.y || ''"
-                    @reset="resetYPositionFormula"
-                    v-model="appState.yPositionFormula">
-                  </text-input>
-                </div>
-              </transition>
+              <template v-if="currentAlgoMeta.usesRadFormulas">
+                <slider :left-icon="appState.angle.leftIcon" :right-icon="appState.angle.rightIcon" :step="1" :min="0" :max="360" label="Starting Angle" v-model.number="appState.angle.min"></slider>
+                <slider v-if="appState.algorithm === 'rad-lines'" :left-icon="appState.angle.leftIcon" :right-icon="appState.angle.rightIcon" :step="1" :min="0" :max="360" label="Arc Extent" v-model.number="appState.angle.max"></slider>
+                <text-input
+                  :tooltip="helpStrings.operatorsHelp"
+                  label="Scale Formula (cm)"
+                  :show-reset="true"
+                  :error="generated.errors.scale || ''"
+                  @reset="resetScaleFormula"
+                  v-model="appState.scaleFormula">
+                </text-input>
+                <text-input
+                  :tooltip="helpStrings.operatorsHelp"
+                  label="Rotation Formula (°)"
+                  :show-reset="true"
+                  :error="generated.errors.rotation || ''"
+                  @reset="resetRotationFormula"
+                  v-model="appState.rotationFormula">
+                </text-input>
+                <transition name="slide">
+                  <div v-if="appState.algorithm !== 'rad-lines' || !appState.randomize.value">
+                    <text-input
+                      :tooltip="helpStrings.operatorsHelp"
+                      label="X Position Formula (cm)"
+                      :show-reset="true"
+                      :error="generated.errors.x || ''"
+                      @reset="resetXPositionFormula"
+                      v-model="appState.xPositionFormula">
+                    </text-input>
+                    <text-input
+                      :tooltip="helpStrings.operatorsHelp"
+                      label="Y Position Formula (cm)"
+                      :show-reset="true"
+                      :error="generated.errors.y || ''"
+                      @reset="resetYPositionFormula"
+                      v-model="appState.yPositionFormula">
+                    </text-input>
+                  </div>
+                </transition>
+              </template>
             </control-group>
 
             <!-- Multi-Pen & Plotter Layers -->
@@ -96,7 +117,7 @@
                 :pen-formula="appState.penFormula"
                 :pen-formula-error="generated.errors.pen || ''"
                 :pen-counts="generated.penCounts"
-                :quantity="appState.quantity.value"
+                :quantity="totalSteps"
                 @update:pens="appState.pens = $event"
                 @update:penMode="appState.penMode = $event"
                 @update:penStep="appState.penStep = $event"
@@ -199,7 +220,7 @@
       <div class="workspace">
         <!-- Step-by-Step Playback, Zoom & Animation Export Toolbar -->
         <playback-bar
-          :quantity="appState.quantity.value"
+          :quantity="totalSteps"
           :current-step="currentStep"
           :is-playing="isPlaying"
           :fps="appState.playback.fps"
@@ -292,6 +313,7 @@ import ColorPicker from './components/ColorPicker/ColorPicker.vue';
 import PenManager from './components/PenManager.vue';
 import FormulaPlotter from './components/FormulaPlotter.vue';
 import PlaybackBar from './components/PlaybackBar.vue';
+import AlgorithmControls from './components/AlgorithmControls.vue';
 import helpStrings from './helpStrings.js';
 
 import {
@@ -311,7 +333,7 @@ import {
   detectPreset,
   formatCm,
 } from './lib/paperSizes';
-import { generateIterations } from './lib/generator';
+import { ALGORITHMS, generateArtwork } from './lib/algorithms';
 import {
   downloadLayeredSvg,
   downloadSinglePenSvg,
@@ -345,6 +367,7 @@ export default {
     PenManager,
     FormulaPlotter,
     PlaybackBar,
+    AlgorithmControls,
   },
   data() {
     return {
@@ -383,8 +406,25 @@ export default {
     };
   },
   computed: {
+    currentAlgoMeta() {
+      return ALGORITHMS.find((a) => a.id === this.appState.algorithm) || ALGORITHMS[0];
+    },
+    showShapeSection() {
+      return (
+        this.currentAlgoMeta.usesRadFormulas ||
+        this.currentAlgoMeta.usesQuantity ||
+        this.appState.algorithm === 'differential-growth'
+      );
+    },
+    shapeSectionTitle() {
+      return this.currentAlgoMeta.usesRadFormulas ? 'Shape & Formulas' : 'Steps & Scale';
+    },
     generated() {
-      return generateIterations({
+      return generateArtwork({
+        algorithm: this.appState.algorithm,
+        algoConfigs: this.appState.algoConfigs,
+        occlusionEnabled: this.appState.occlusion.enabled,
+        occlusionOrder: this.appState.occlusion.order,
         width: this.appState.paper.width,
         height: this.appState.paper.height,
         quantity: this.appState.quantity.value,
@@ -410,6 +450,9 @@ export default {
         penStep: this.appState.penStep,
         penFormula: this.appState.penFormula,
       });
+    },
+    totalSteps() {
+      return Math.max(1, this.generated.items.length);
     },
     maxRadiusSliderCm() {
       return Math.max(20, Math.ceil(Math.max(this.appState.paper.width, this.appState.paper.height) / 2));
@@ -514,10 +557,17 @@ export default {
       }
     },
 
+    onAlgorithmChange(algoId) {
+      this.pausePlayback();
+      this.appState.algorithm = algoId;
+      this.$nextTick(() => {
+        this.currentStep = this.totalSteps;
+      });
+    },
     // Step-by-step playback controls
     onScrubStep(step) {
       this.pausePlayback();
-      this.currentStep = Math.max(0, Math.min(this.appState.quantity.value, Math.floor(step)));
+      this.currentStep = Math.max(0, Math.min(this.totalSteps, Math.floor(step)));
     },
     stepFirst() {
       this.pausePlayback();
@@ -529,11 +579,11 @@ export default {
     },
     stepNext() {
       this.pausePlayback();
-      this.currentStep = Math.min(this.appState.quantity.value, this.currentStep + 1);
+      this.currentStep = Math.min(this.totalSteps, this.currentStep + 1);
     },
     stepLast() {
       this.pausePlayback();
-      this.currentStep = this.appState.quantity.value;
+      this.currentStep = this.totalSteps;
     },
     togglePlay() {
       if (this.isPlaying) {
@@ -544,13 +594,13 @@ export default {
     },
     startPlayback() {
       this.pausePlayback();
-      if (this.currentStep >= this.appState.quantity.value) {
+      if (this.currentStep >= this.totalSteps) {
         this.currentStep = 1;
       }
       this.isPlaying = true;
       const intervalMs = Math.max(16, Math.round(1000 / Math.max(1, this.appState.playback.fps)));
       this.playTimer = setInterval(() => {
-        if (this.currentStep < this.appState.quantity.value) {
+        if (this.currentStep < this.totalSteps) {
           this.currentStep += 1;
         } else if (this.appState.playback.loop) {
           this.currentStep = 1;
@@ -570,6 +620,8 @@ export default {
     // SVG & Animation Exports
     buildSvgExportPayload() {
       const metadata = [
+        `alg:${this.appState.algorithm}`,
+        `occ:${this.appState.occlusion.enabled ? this.appState.occlusion.order : 'off'}`,
         `preset:${this.appState.paper.preset}`,
         `size:${this.appState.paper.width}x${this.appState.paper.height}cm`,
         `seed:${this.appState.seed.value}`,
@@ -577,7 +629,7 @@ export default {
         `rf:${this.appState.rotationFormula}`,
         `xf:${this.appState.xPositionFormula}`,
         `yf:${this.appState.yPositionFormula}`,
-        `qt:${this.appState.quantity.value}`,
+        `qt:${this.totalSteps}`,
         `sd:${this.appState.sides.value}`,
         `cv:${this.appState.curve.selected}`,
         `pens:${this.appState.pens.map((p) => `${p.name}:${p.color}:${p.widthMm}mm`).join('|')}`,
@@ -597,7 +649,7 @@ export default {
       };
     },
     downloadLayered() {
-      const slug = `${this.appState.paper.preset}-${formatCm(this.appState.paper.width)}x${formatCm(this.appState.paper.height)}cm`;
+      const slug = `${this.appState.algorithm}-${this.appState.paper.preset}-${formatCm(this.appState.paper.width)}x${formatCm(this.appState.paper.height)}cm`;
       downloadLayeredSvg(this.buildSvgExportPayload(), `rad-lines-${slug}-${Date.now()}.svg`);
     },
     downloadSingleLayer(penIndex) {
@@ -728,6 +780,7 @@ export default {
     },
   },
   mounted() {
+    this.currentStep = this.totalSteps;
     this.appState.roundness.enabled = ROUNDNESS_CURVES.indexOf(this.appState.curve.selected) >= 0;
     this.bgColorEnabled = this.appState.paper.color !== null;
     this.updateSharingURL(false);
@@ -775,13 +828,25 @@ export default {
         qs.unset('pcolor');
       }
     },
-    'appState.quantity.value'(newVal, oldVal) {
-      qs.set({ qt: newVal });
+    totalSteps(newVal, oldVal) {
       if (this.currentStep >= oldVal) {
         this.currentStep = newVal;
       } else {
         this.currentStep = Math.min(this.currentStep, newVal);
       }
+    },
+    'appState.algorithm'(value) {
+      qs.set({ alg: value });
+    },
+    'appState.occlusion.enabled'(value) {
+      if (value) qs.set({ occ: value });
+      else qs.unset('occ');
+    },
+    'appState.occlusion.order'(value) {
+      qs.set({ occOrder: value });
+    },
+    'appState.quantity.value'(newVal) {
+      qs.set({ qt: newVal });
     },
     'appState.sides.value'(value) {
       qs.set({ sd: value });

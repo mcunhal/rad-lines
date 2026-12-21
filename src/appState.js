@@ -1,6 +1,7 @@
 import queryState from 'query-state';
 import { detectPreset, parseStrokeWidthToMm } from './lib/paperSizes';
 import { PEN_PALETTE_PRESETS } from './lib/pens';
+import { createDefaultAlgoConfigs } from './lib/algorithms';
 
 export const qs = queryState({}, { useSearch: true });
 
@@ -52,6 +53,12 @@ const initialHeightCm = Number.isFinite(rawH) && rawH > 0 && rawH <= 500 ? rawH 
 const detectedPaper = detectPreset(initialWidthCm, initialHeightCm);
 
 export const appState = {
+  algorithm: currentStateFromQuery.alg || 'rad-lines',
+  algoConfigs: createDefaultAlgoConfigs(),
+  occlusion: {
+    enabled: Boolean(currentStateFromQuery.occ) || false,
+    order: currentStateFromQuery.occOrder || 'firstOnTop',
+  },
   scaleFormula: currentStateFromQuery.sf || defaultScaleFormula,
   rotationFormula: currentStateFromQuery.rf || defaultRotationFormula,
   customPath: currentStateFromQuery.customPath || '',
