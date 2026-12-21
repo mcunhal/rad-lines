@@ -69,7 +69,7 @@
         <slider label="Petal Offset" :min="-1" :max="2" :step="0.05" v-model.number="cfg.roseOffset" />
       </template>
 
-      <slider label="Samples / Curve" :min="48" :max="600" :step="8" v-model.number="cfg.samples" />
+      <slider label="Samples / Curve" :min="6" :max="600" :step="2" v-model.number="cfg.samples" />
     </template>
 
     <!-- 3. Harmonograph & Spirograph -->

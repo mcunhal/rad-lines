@@ -95,7 +95,7 @@ export function generateSuperformula(params) {
 
   const cfg = algoConfig || {};
   const mode = cfg.mode || 'superformula';
-  const samples = Math.max(48, Math.min(600, Math.floor(Number(cfg.samples) || 220)));
+  const samples = Math.max(6, Math.min(600, Math.floor(Number(cfg.samples) || 220)));
   const a = Number(cfg.a) || 1;
   const b = Number(cfg.b) || 1;
   const roseP = Math.max(1, Math.floor(Number(cfg.roseP) || 5));
@@ -131,8 +131,8 @@ export function generateSuperformula(params) {
     if (mode === 'rose') {
       const k = roseP / roseQ;
       const totalTheta = Math.PI * 2 * roseQ;
-      const roseSamples = Math.min(720, Math.max(samples, roseQ * 140));
-      for (let s = 0; s <= roseSamples; s++) {
+      const roseSamples = Math.min(720, Math.max(samples, roseQ * 60));
+      for (let s = 0; s < roseSamples; s++) {
         const theta = (totalTheta * s) / roseSamples;
         const rNorm = Math.cos(k * theta) + roseOffset;
         const r = radius * rNorm;

@@ -129,6 +129,9 @@ export function buildPrettyFormula(algorithm, params, extra = {}) {
     `i = 0…${Math.max(0, n - 1)}`,
     `Paper: ${wStr} × ${hStr} cm`,
   ];
+  if (curve && algorithm !== 'rad-lines') {
+    baseBadges.push(`Curve: ${curve}(${numStr(roundness, 1)})`);
+  }
   if (penRule) baseBadges.push(penRule);
 
   const sfHtml = userTerm(scaleFormula || '0', { parensIfCompound: true, title: 'Scale Formula' });

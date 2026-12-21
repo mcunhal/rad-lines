@@ -1,4 +1,103 @@
+import {
+  line,
+  curveBasis, curveBasisClosed, curveBasisOpen,
+  curveBumpX, curveBumpY,
+  curveBundle,
+  curveCardinal, curveCardinalClosed, curveCardinalOpen,
+  curveCatmullRom, curveCatmullRomClosed, curveCatmullRomOpen,
+  curveLinear, curveLinearClosed,
+  curveMonotoneX, curveMonotoneY,
+  curveNatural,
+  curveStep, curveStepAfter, curveStepBefore,
+} from 'd3';
 import { resolvePenIndex, getPenStrokeWidthCm, describePenRule } from '../pens';
+
+const CURVE_MAP = {
+  curveBasis,
+  curveBasisClosed,
+  curveBasisOpen,
+  curveBumpX,
+  curveBumpY,
+  curveBundle: (r) => curveBundle.beta(r),
+  curveCardinal: (r) => curveCardinal.tension(r),
+  curveCardinalClosed: (r) => curveCardinalClosed.tension(r),
+  curveCardinalOpen: (r) => curveCardinalOpen.tension(r),
+  curveCatmullRom: (r) => curveCatmullRom.alpha(r),
+  curveCatmullRomClosed: (r) => curveCatmullRomClosed.alpha(r),
+  curveCatmullRomOpen: (r) => curveCatmullRomOpen.alpha(r),
+  curveLinear,
+  curveLinearClosed,
+  curveMonotoneX,
+  curveMonotoneY,
+  curveNatural,
+  curveStep,
+  curveStepAfter,
+  curveStepBefore,
+};
+
+const OPEN_COUNTERPART = {
+  curveBasisClosed: 'curveBasis',
+  curveCardinalClosed: 'curveCardinal',
+  curveCatmullRomClosed: 'curveCatmullRom',
+  curveLinearClosed: 'curveLinear',
+};
+
+function makeD3LineGenerator(curveName, roundness, isClosed) {
+  let effectiveName = curveName || (isClosed ? 'curveLinearClosed' : 'curveLinear');
+  if (!isClosed && OPEN_COUNTERPART[effectiveName]) {
+    effectiveName = OPEN_COUNTERPART[effectiveName];
+  }
+  const selected = CURVE_MAP[effectiveName];
+  const needsRoundness =
+    effectiveName.indexOf('curveBundle') !== -1 ||
+    effectiveName.indexOf('curveCardinal') !== -1 ||
+    effectiveName.indexOf('curveCatmullRom') !== -1;
+
+  const curveFn = typeof selected === 'function' && needsRoundness
+    ? selected(Number.isFinite(Number(roundness)) ? Number(roundness) : 0.8)
+    : selected;
+
+  return {
+    effectiveName,
+    gen: line().curve(curveFn || curveLinear),
+  };
+}
+
+/**
+ * Convert an array of polylines into an SVG path string honoring the user's selected
+ * D3 curve type & roundness. Automatically uses open curve variants on open strokes
+ * so streamlines/orbits never draw unwanted closing chords.
+ */
+export function polylinesToCurvedPathD(polylines, { curve, roundness = 0.8, closed = false } = {}) {
+  if (!Array.isArray(polylines) || polylines.length === 0) return '';
+
+  const parts = [];
+  for (let p = 0; p < polylines.length; p++) {
+    const rawPoly = polylines[p];
+    if (!rawPoly || rawPoly.length < 2) continue;
+
+    const polyIsClosed = Boolean(closed) && rawPoly.length >= 3;
+    const { effectiveName, gen } = makeD3LineGenerator(curve, roundness, polyIsClosed);
+
+    // Avoid duplicate seam vertex on closed curves (prevents zero-length tangent kinks)
+    let pts = rawPoly;
+    if (
+      polyIsClosed &&
+      effectiveName.endsWith('Closed') &&
+      rawPoly.length > 3 &&
+      Math.hypot(
+        rawPoly[0][0] - rawPoly[rawPoly.length - 1][0],
+        rawPoly[0][1] - rawPoly[rawPoly.length - 1][1]
+      ) < 1e-4
+    ) {
+      pts = rawPoly.slice(0, -1);
+    }
+
+    const d = gen(pts);
+    if (d) parts.push(d);
+  }
+  return parts.join(' ');
+}
 
 export function degToRad(deg) {
   return (deg * Math.PI) / 180;
@@ -250,6 +349,15 @@ export function finalizeAlgorithmItems(rawShapes, params, errors = {}, meta = {}
     const safeX = Number.isFinite(raw.x) ? raw.x : width / 2;
     const safeY = Number.isFinite(raw.y) ? raw.y : height / 2;
 
+    const itemPolys = raw.polylines || (raw.points && raw.points.length ? [raw.points] : []);
+    const curvedPathD = itemPolys.length > 0 && params.curve
+      ? polylinesToCurvedPathD(itemPolys, {
+          curve: params.curve,
+          roundness: params.roundness,
+          closed: Boolean(raw.closed),
+        })
+      : (raw.pathD || '');
+
     items.push({
       i,
       scale: safeScale,
@@ -275,8 +383,8 @@ export function finalizeAlgorithmItems(rawShapes, params, errors = {}, meta = {}
       fill,
       closed: Boolean(raw.closed),
       points: raw.points || [],
-      polylines: raw.polylines || (raw.points && raw.points.length ? [raw.points] : []),
-      pathD: raw.pathD || '',
+      polylines: itemPolys,
+      pathD: curvedPathD || raw.pathD || '',
     });
   }
 
