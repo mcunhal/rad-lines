@@ -113,7 +113,6 @@
             <!-- Line & Fill -->
             <control-group title="Curve & Fill">
               <slider :disabled="!appState.roundness.enabled" :left-icon="appState.roundness.leftIcon" :right-icon="appState.roundness.rightIcon" :step="0.1" :min="-2" :max="2" label="Roundness" v-model.number="appState.roundness.value"></slider>
-              <select-field label="Curve Type" v-model="appState.curve.selected" :options="appState.curve.options"></select-field>
               <curve-reference
                 :selected-curve="appState.curve.selected"
                 :roundness="appState.roundness.value"
@@ -293,7 +292,15 @@
             Fork of <a target="_blank" href="https://github.com/msurguy/rad-lines">Rad Lines</a> by <a target="_blank" href="http://twitter.com/msurguy">@msurguy</a>
             · Physical cm units &amp; mm nib widths · Multi-pen Inkscape/AxiDraw SVG layers
           </span>
-          <span class="shortcuts-hint">Keys: Space Play/Pause · ←/→ Step</span>
+          <div class="footer-right">
+            <button
+              v-if="deferredInstallPrompt"
+              type="button"
+              class="pwa-install-btn"
+              @click="installPwa"
+            >Install App</button>
+            <span class="shortcuts-hint">Keys: Space Play/Pause · ←/→ Step</span>
+          </div>
         </div>
       </div>
     </div>
@@ -405,6 +412,9 @@ export default {
       // Animation export state
       isExportingAnimation: false,
       exportStatus: '',
+
+      // PWA install prompt
+      deferredInstallPrompt: null,
     };
   },
   computed: {
@@ -790,6 +800,22 @@ export default {
       const encodedURL = query.stringify(qs.get());
       this.sharingURL = encodeURIComponent(projectURL + queryPrefix + encodedURL);
     },
+    onBeforeInstallPrompt(e) {
+      e.preventDefault();
+      this.deferredInstallPrompt = e;
+    },
+    onAppInstalled() {
+      this.deferredInstallPrompt = null;
+    },
+    async installPwa() {
+      if (!this.deferredInstallPrompt) return;
+      this.deferredInstallPrompt.prompt();
+      try {
+        await this.deferredInstallPrompt.userChoice;
+      } finally {
+        this.deferredInstallPrompt = null;
+      }
+    },
   },
   mounted() {
     this.currentStep = this.totalSteps;
@@ -806,11 +832,15 @@ export default {
     });
     window.addEventListener('resize', this.updateViewportSize);
     window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('beforeinstallprompt', this.onBeforeInstallPrompt);
+    window.addEventListener('appinstalled', this.onAppInstalled);
   },
   beforeDestroy() {
     this.pausePlayback();
     window.removeEventListener('resize', this.updateViewportSize);
     window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('beforeinstallprompt', this.onBeforeInstallPrompt);
+    window.removeEventListener('appinstalled', this.onAppInstalled);
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
     }
@@ -1100,6 +1130,26 @@ export default {
   flex-shrink: 0;
   a {
     color: #93c5fd;
+  }
+}
+
+.footer-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pwa-install-btn {
+  background: #1c76e1;
+  color: #ffffff;
+  border: none;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  cursor: pointer;
+  &:hover {
+    background: #2563eb;
   }
 }
 

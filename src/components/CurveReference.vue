@@ -1,11 +1,26 @@
 <template>
   <div class="curve-ref-wrap">
+    <div class="selector-label">Curve Type</div>
     <button
       type="button"
       class="ref-toggle-btn"
       @click="expanded = !expanded"
     >
-      <span>Visual Curve &amp; Fill Reference</span>
+      <span class="active-curve-summary">
+        <svg v-if="activeSpec" viewBox="0 0 72 52" class="mini-header-svg">
+          <path
+            :d="activeSpec.d"
+            :fill="previewFill ? 'rgba(56, 189, 248, 0.28)' : 'none'"
+            stroke="#38bdf8"
+            stroke-width="2.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span class="active-curve-name">{{ activeSpec ? activeSpec.shortName : selectedCurve }}</span>
+        <span v-if="activeSpec && activeSpec.usesRoundness" class="badge-curv">R</span>
+        <span v-if="activeSpec && activeSpec.isClosed" class="badge-closed">Closed</span>
+      </span>
       <span class="ref-chevron">{{ expanded ? '▾' : '▸' }}</span>
     </button>
 
@@ -316,7 +331,7 @@ export default {
   },
   data() {
     return {
-      expanded: false,
+      expanded: true,
       shapeMode: 'polygon', // 'polygon' | 'wave'
       previewFill: false,
     };
@@ -351,6 +366,9 @@ export default {
         };
       });
     },
+    activeSpec() {
+      return this.renderedCurves.find((c) => c.value === this.selectedCurve) || this.renderedCurves[0];
+    },
   },
 };
 </script>
@@ -360,22 +378,51 @@ export default {
   padding: 6px 12px 8px 12px;
 }
 
+.selector-label {
+  font-size: 11px;
+  color: #bdbdbd;
+  margin-bottom: 4px;
+}
+
 .ref-toggle-btn {
   width: 100%;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #232830;
-  color: #93c5fd;
-  border: 1px solid #374151;
-  border-radius: 3px;
+  background: #1a202a;
+  color: #e2e8f0;
+  border: 1px solid #38bdf8;
+  border-radius: 4px;
   padding: 4px 8px;
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
   &:hover {
-    background: #2b323d;
+    background: #222b38;
   }
+}
+
+.active-curve-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mini-header-svg {
+  width: 28px;
+  height: 20px;
+  flex-shrink: 0;
+  background: #0d1117;
+  border: 1px solid #2e3642;
+  border-radius: 2px;
+}
+
+.active-curve-name {
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ref-chevron {

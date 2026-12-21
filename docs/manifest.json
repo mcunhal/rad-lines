@@ -1,0 +1,39 @@
+{
+  "id": "./",
+  "name": "Rad Lines Studio — Pen Plotter Lab",
+  "short_name": "Rad Lines",
+  "description": "Multi-algorithm generative pen-plotter studio with physical cm/mm units, ISO paper templates, multi-pen SVG layers, parameter grids & animation export.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#222222",
+  "theme_color": "#1c76e1",
+  "categories": ["design", "graphics", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

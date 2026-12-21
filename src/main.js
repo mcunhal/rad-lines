@@ -24,3 +24,11 @@ Vue.use(VueGtag, {
 new Vue({
   render: (h) => h(App),
 }).$mount('#app');
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+      // Ignore SW registration failures in non-secure / restricted environments
+    });
+  });
+}

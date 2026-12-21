@@ -12,6 +12,7 @@ Fork of [msurguy/rad-lines](https://github.com/msurguy/rad-lines) expanded into 
 - **Hidden-Line Occlusion (Universal Plotter Post-Processor)**: Exact 2D vector segment clipping behind overlapping closed shapes (`First on Top` or `Last on Top`) for pure-stroke 3D stacking effects without fill.
 - **1D & 2D Discrete Parameter Search Grid**: Sweep one or two algorithm parameters (linear `Range` or custom comma-separated `List`) to lay out an auto-fitted contact sheet or 2D parameter matrix directly on the physical `cm` sheet, with optional plotter cell frames and visual-only axis labels.
 - **Unbound Iteration Limits + Memory/Compute Safeguard**: Numeric slider inputs accept arbitrary values above slider drag ranges, guarded by a live vertex/path/time-budget safeguard (`250k` vertices / `6k` paths / `3.5s`) that caps output cleanly with a banner instead of freezing the browser.
+- **Visual Curve Selector & Progressive Web App (PWA)**: Interactive SVG curve picker showing live D3 curve shapes, Roundness/curvature badges, and Fill closure previews; installable in Chrome as a standalone desktop/mobile PWA with offline caching.
 
 ## Built-In Generative Algorithms
 
