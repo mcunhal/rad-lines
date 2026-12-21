@@ -16,396 +16,312 @@
     </div>
 
     <!-- Universal Hidden-Line Occlusion Post-Processor -->
-    <div class="sidebar-control algo-section occlusion-box">
-      <div class="d-flex align-items-center justify-content-between">
-        <label class="algo-check-label mb-0">
-          <input
-            type="checkbox"
-            :checked="occlusionEnabled"
-            @change="$emit('update:occlusionEnabled', $event.target.checked)"
-          />
-          <span>Hidden-Line Occlusion</span>
-        </label>
-        <span class="algo-tag">Plotter Mask</span>
+    <toggle
+      label="Hidden-Line Occlusion"
+      :value="occlusionEnabled"
+      @input="$emit('update:occlusionEnabled', $event)"
+    />
+    <transition name="slide">
+      <div v-if="occlusionEnabled">
+        <select-field
+          label="Occlusion Stacking Order"
+          :value="occlusionOrder"
+          :options="occlusionOrderOptions"
+          @input="$emit('update:occlusionOrder', $event)"
+        />
       </div>
-      <div v-if="occlusionEnabled" class="mt-2">
-        <div class="d-flex align-items-center justify-content-between">
-          <span class="algo-sub-label">Stacking Order</span>
-          <select
-            class="algo-mini-select"
-            :value="occlusionOrder"
-            @change="$emit('update:occlusionOrder', $event.target.value)"
-          >
-            <option value="firstOnTop">First on Top (inner masks outer)</option>
-            <option value="lastOnTop">Last on Top (outer masks inner)</option>
-          </select>
-        </div>
-        <div class="algo-hint">Clips hidden vector segments behind overlapping closed shapes — zero fill needed.</div>
-      </div>
-    </div>
+    </transition>
 
     <!-- 2. Superformula & Rose Curves -->
-    <div v-if="algorithm === 'superformula'" class="sidebar-control algo-section">
-      <div class="algo-sub-header">Superformula / Rose Presets</div>
-      <div class="chip-row">
-        <button
-          v-for="(p, key) in superformulaPresets"
-          :key="key"
-          type="button"
-          class="chip-btn"
-          :class="{ active: cfg.preset === key }"
-          @click="applySuperformulaPreset(key)"
-        >{{ p.label }}</button>
+    <template v-if="algorithm === 'superformula'">
+      <div class="sidebar-control algo-section">
+        <div class="algo-sub-header">Superformula / Rose Presets</div>
+        <div class="chip-row">
+          <button
+            v-for="(p, key) in superformulaPresets"
+            :key="key"
+            type="button"
+            class="chip-btn"
+            :class="{ active: cfg.preset === key }"
+            @click="applySuperformulaPreset(key)"
+          >{{ p.label }}</button>
+        </div>
       </div>
 
-      <div class="field-row mt-2">
-        <span class="algo-sub-label">Curve Family</span>
-        <select class="algo-mini-select" v-model="cfg.mode">
-          <option value="superformula">Gielis Superformula</option>
-          <option value="rose">Rose Curve (Rhodonea)</option>
-        </select>
-      </div>
+      <select-field
+        label="Curve Family"
+        v-model="cfg.mode"
+        :options="superformulaModeOptions"
+      />
 
       <template v-if="cfg.mode === 'superformula'">
-        <div class="field-col mt-2">
-          <span class="algo-sub-label">m Formula (lobes / symmetry)</span>
-          <input class="algo-text-input" type="text" v-model="cfg.mFormula" />
-        </div>
-        <div class="field-col mt-1">
-          <span class="algo-sub-label">n1 Formula</span>
-          <input class="algo-text-input" type="text" v-model="cfg.n1Formula" />
-        </div>
-        <div class="field-grid-2 mt-1">
-          <div>
-            <span class="algo-sub-label">n2 Formula</span>
-            <input class="algo-text-input" type="text" v-model="cfg.n2Formula" />
-          </div>
-          <div>
-            <span class="algo-sub-label">n3 Formula</span>
-            <input class="algo-text-input" type="text" v-model="cfg.n3Formula" />
-          </div>
-        </div>
-        <div class="field-grid-2 mt-1">
-          <div>
-            <span class="algo-sub-label">a</span>
-            <input class="algo-num-input" type="number" step="0.1" v-model.number="cfg.a" />
-          </div>
-          <div>
-            <span class="algo-sub-label">b</span>
-            <input class="algo-num-input" type="number" step="0.1" v-model.number="cfg.b" />
-          </div>
-        </div>
+        <text-input label="m Formula (lobes)" v-model="cfg.mFormula" />
+        <text-input label="n1 Formula" v-model="cfg.n1Formula" />
+        <text-input label="n2 Formula" v-model="cfg.n2Formula" />
+        <text-input label="n3 Formula" v-model="cfg.n3Formula" />
+        <slider label="Parameter a" :min="0.1" :max="4" :step="0.05" v-model.number="cfg.a" />
+        <slider label="Parameter b" :min="0.1" :max="4" :step="0.05" v-model.number="cfg.b" />
       </template>
 
       <template v-else>
-        <div class="field-grid-2 mt-2">
-          <div>
-            <span class="algo-sub-label">Numerator (p)</span>
-            <input class="algo-num-input" type="number" min="1" max="25" v-model.number="cfg.roseP" />
-          </div>
-          <div>
-            <span class="algo-sub-label">Denominator (q)</span>
-            <input class="algo-num-input" type="number" min="1" max="15" v-model.number="cfg.roseQ" />
-          </div>
-        </div>
-        <div class="field-row mt-2">
-          <span class="algo-sub-label">Petal Offset</span>
-          <input class="algo-num-input" type="number" step="0.05" min="-1" max="2" v-model.number="cfg.roseOffset" />
-        </div>
+        <slider label="Numerator (p)" :min="1" :max="25" :step="1" v-model.number="cfg.roseP" />
+        <slider label="Denominator (q)" :min="1" :max="15" :step="1" v-model.number="cfg.roseQ" />
+        <slider label="Petal Offset" :min="-1" :max="2" :step="0.05" v-model.number="cfg.roseOffset" />
       </template>
 
-      <div class="field-row mt-2">
-        <span class="algo-sub-label">Samples / curve</span>
-        <input class="algo-num-input" type="number" min="48" max="600" step="10" v-model.number="cfg.samples" />
-      </div>
-      <div class="algo-hint">Also uses Scale, Rotation, X/Y Position &amp; Quantity controls below.</div>
-    </div>
+      <slider label="Samples / Curve" :min="48" :max="600" :step="8" v-model.number="cfg.samples" />
+    </template>
 
     <!-- 3. Harmonograph & Spirograph -->
-    <div v-if="algorithm === 'harmonograph'" class="sidebar-control algo-section">
-      <div class="algo-sub-header">Harmonograph / Spirograph Presets</div>
-      <div class="chip-row">
-        <button
-          v-for="(p, key) in harmonographPresets"
-          :key="key"
-          type="button"
-          class="chip-btn"
-          :class="{ active: cfg.preset === key }"
-          @click="applyHarmonographPreset(key)"
-        >{{ p.label }}</button>
+    <template v-if="algorithm === 'harmonograph'">
+      <div class="sidebar-control algo-section">
+        <div class="algo-sub-header">Harmonograph / Spirograph Presets</div>
+        <div class="chip-row">
+          <button
+            v-for="(p, key) in harmonographPresets"
+            :key="key"
+            type="button"
+            class="chip-btn"
+            :class="{ active: cfg.preset === key }"
+            @click="applyHarmonographPreset(key)"
+          >{{ p.label }}</button>
+        </div>
       </div>
 
-      <div class="field-row mt-2">
-        <span class="algo-sub-label">Mode</span>
-        <select class="algo-mini-select" v-model="cfg.mode">
-          <option value="harmonograph">4-Pendulum Harmonograph</option>
-          <option value="hypotrochoid">Hypotrochoid (Spirograph)</option>
-          <option value="epitrochoid">Epitrochoid</option>
-        </select>
-      </div>
+      <select-field
+        label="Mode"
+        v-model="cfg.mode"
+        :options="harmonographModeOptions"
+      />
 
       <template v-if="cfg.mode === 'harmonograph'">
-        <div class="field-grid-2 mt-2">
-          <div><span class="algo-sub-label">Freq X1 (f1)</span><input class="algo-num-input" type="number" step="0.01" v-model.number="cfg.f1" /></div>
-          <div><span class="algo-sub-label">Freq X2 (f2)</span><input class="algo-num-input" type="number" step="0.01" v-model.number="cfg.f2" /></div>
-          <div><span class="algo-sub-label">Freq Y1 (f3)</span><input class="algo-num-input" type="number" step="0.01" v-model.number="cfg.f3" /></div>
-          <div><span class="algo-sub-label">Freq Y2 (f4)</span><input class="algo-num-input" type="number" step="0.01" v-model.number="cfg.f4" /></div>
-        </div>
-        <div class="field-grid-2 mt-1">
-          <div><span class="algo-sub-label">Phase 1 (°)</span><input class="algo-num-input" type="number" step="5" v-model.number="cfg.p1" /></div>
-          <div><span class="algo-sub-label">Phase 2 (°)</span><input class="algo-num-input" type="number" step="5" v-model.number="cfg.p2" /></div>
-          <div><span class="algo-sub-label">Phase 3 (°)</span><input class="algo-num-input" type="number" step="5" v-model.number="cfg.p3" /></div>
-          <div><span class="algo-sub-label">Phase 4 (°)</span><input class="algo-num-input" type="number" step="5" v-model.number="cfg.p4" /></div>
-        </div>
+        <slider label="Freq X1 (f1)" :min="0.5" :max="8" :step="0.01" v-model.number="cfg.f1" />
+        <slider label="Freq X2 (f2)" :min="0.5" :max="8" :step="0.01" v-model.number="cfg.f2" />
+        <slider label="Freq Y1 (f3)" :min="0.5" :max="8" :step="0.01" v-model.number="cfg.f3" />
+        <slider label="Freq Y2 (f4)" :min="0.5" :max="8" :step="0.01" v-model.number="cfg.f4" />
+        <slider label="Phase 1" unit="°" :min="0" :max="360" :step="1" v-model.number="cfg.p1" />
+        <slider label="Phase 2" unit="°" :min="0" :max="360" :step="1" v-model.number="cfg.p2" />
+        <slider label="Phase 3" unit="°" :min="0" :max="360" :step="1" v-model.number="cfg.p3" />
+        <slider label="Phase 4" unit="°" :min="0" :max="360" :step="1" v-model.number="cfg.p4" />
       </template>
 
       <template v-else>
-        <div class="field-grid-3 mt-2">
-          <div><span class="algo-sub-label">Outer R</span><input class="algo-num-input" type="number" step="0.1" min="0.5" v-model.number="cfg.R" /></div>
-          <div><span class="algo-sub-label">Roll r</span><input class="algo-num-input" type="number" step="0.1" min="0.1" v-model.number="cfg.r" /></div>
-          <div><span class="algo-sub-label">Pen d</span><input class="algo-num-input" type="number" step="0.1" min="0.1" v-model.number="cfg.d" /></div>
-        </div>
+        <slider label="Outer Radius R" :min="1" :max="20" :step="0.1" v-model.number="cfg.R" />
+        <slider label="Rolling Radius r" :min="0.2" :max="10" :step="0.1" v-model.number="cfg.r" />
+        <slider label="Pen Offset d" :min="0.1" :max="12" :step="0.1" v-model.number="cfg.d" />
       </template>
 
-      <div class="field-grid-2 mt-2">
-        <div><span class="algo-sub-label">Turns</span><input class="algo-num-input" type="number" min="2" max="150" v-model.number="cfg.turns" /></div>
-        <div><span class="algo-sub-label">Damping</span><input class="algo-num-input" type="number" step="0.001" min="0" max="0.08" v-model.number="cfg.damping" /></div>
-      </div>
-      <div class="algo-hint">Quantity splits the curve into segments for multi-pen layers &amp; step animation.</div>
-    </div>
+      <slider label="Turns" :min="2" :max="120" :hard-max="200" :step="1" v-model.number="cfg.turns" />
+      <slider label="Damping" :min="0" :max="0.05" :hard-max="0.1" :step="0.001" v-model.number="cfg.damping" />
+    </template>
 
     <!-- 4. L-Systems & Space-Filling Fractals -->
-    <div v-if="algorithm === 'lsystem'" class="sidebar-control algo-section">
-      <div class="algo-sub-header">L-System Presets</div>
-      <div class="chip-row">
-        <button
-          v-for="(p, key) in lsystemPresets"
-          :key="key"
-          type="button"
-          class="chip-btn"
-          :class="{ active: cfg.preset === key }"
-          @click="applyLSystemPreset(key)"
-        >{{ p.label }}</button>
+    <template v-if="algorithm === 'lsystem'">
+      <div class="sidebar-control algo-section">
+        <div class="algo-sub-header">L-System Presets</div>
+        <div class="chip-row">
+          <button
+            v-for="(p, key) in lsystemPresets"
+            :key="key"
+            type="button"
+            class="chip-btn"
+            :class="{ active: cfg.preset === key }"
+            @click="applyLSystemPreset(key)"
+          >{{ p.label }}</button>
+        </div>
       </div>
 
-      <div class="field-row mt-2">
-        <span class="algo-sub-label">Output Mode</span>
-        <select class="algo-mini-select" v-model="cfg.renderMode">
-          <option value="chunks">Target Depth (chunked)</option>
-          <option value="generations">Nested Generations (1..D)</option>
-        </select>
-      </div>
-
-      <div class="field-grid-3 mt-2">
-        <div><span class="algo-sub-label">Depth</span><input class="algo-num-input" type="number" min="1" max="12" v-model.number="cfg.depth" /></div>
-        <div><span class="algo-sub-label">Angle (°)</span><input class="algo-num-input" type="number" step="1" v-model.number="cfg.angle" /></div>
-        <div><span class="algo-sub-label">Start (°)</span><input class="algo-num-input" type="number" step="5" v-model.number="cfg.startAngle" /></div>
-      </div>
-
-      <div class="field-col mt-2">
-        <span class="algo-sub-label">Axiom</span>
-        <input class="algo-text-input" type="text" v-model="cfg.axiom" />
-      </div>
-      <div class="field-col mt-1">
-        <span class="algo-sub-label">Rules (one per line, e.g. F=F+F--F+F)</span>
+      <select-field
+        label="Output Mode"
+        v-model="cfg.renderMode"
+        :options="lsystemModeOptions"
+      />
+      <slider label="Depth (Iterations)" :min="1" :max="12" :step="1" v-model.number="cfg.depth" />
+      <slider label="Turn Angle" unit="°" :min="5" :max="180" :step="1" v-model.number="cfg.angle" />
+      <slider label="Start Angle" unit="°" :min="-180" :max="180" :step="5" v-model.number="cfg.startAngle" />
+      <text-input label="Axiom" v-model="cfg.axiom" />
+      <div class="sidebar-control algo-section">
+        <span class="algo-sub-label mb-1">Rules (one per line, e.g. F=F+F--F+F)</span>
         <textarea class="algo-textarea" rows="3" v-model="cfg.rules"></textarea>
       </div>
-      <div class="field-row mt-1">
-        <span class="algo-sub-label">Draw Symbols</span>
-        <input class="algo-text-input" style="width: 90px" type="text" v-model="cfg.drawSymbols" />
-      </div>
-    </div>
+      <text-input label="Draw Symbols" v-model="cfg.drawSymbols" />
+    </template>
 
     <!-- 5. Differential Growth Contours -->
-    <div v-if="algorithm === 'differential-growth'" class="sidebar-control algo-section">
-      <div class="algo-sub-header">Differential Growth Parameters</div>
-      <div class="field-grid-2 mt-1">
-        <div><span class="algo-sub-label">Steps / Ring</span><input class="algo-num-input" type="number" min="1" max="20" v-model.number="cfg.stepsPerContour" /></div>
-        <div><span class="algo-sub-label">Start Nodes</span><input class="algo-num-input" type="number" min="12" max="100" v-model.number="cfg.initialNodes" /></div>
-        <div><span class="algo-sub-label">Repulsion (cm)</span><input class="algo-num-input" type="number" step="0.1" min="0.2" max="5" v-model.number="cfg.repulsionRadius" /></div>
-        <div><span class="algo-sub-label">Max Edge (cm)</span><input class="algo-num-input" type="number" step="0.05" min="0.15" max="2.5" v-model.number="cfg.maxEdgeLen" /></div>
-        <div><span class="algo-sub-label">Growth Force</span><input class="algo-num-input" type="number" step="0.05" min="0.05" max="1.2" v-model.number="cfg.growthForce" /></div>
-        <div><span class="algo-sub-label">Noise Bias</span><input class="algo-num-input" type="number" step="0.05" min="0" max="1" v-model.number="cfg.noiseStrength" /></div>
-      </div>
-      <div class="algo-hint">Quantity controls the number of nested growth contours; Seed in Paper varies organic folding.</div>
-    </div>
+    <template v-if="algorithm === 'differential-growth'">
+      <slider label="Steps / Ring" :min="1" :max="20" :step="1" v-model.number="cfg.stepsPerContour" />
+      <slider label="Start Nodes" :min="12" :max="100" :step="2" v-model.number="cfg.initialNodes" />
+      <slider label="Repulsion Radius" unit="cm" :min="0.2" :max="4" :step="0.05" v-model.number="cfg.repulsionRadius" />
+      <slider label="Max Edge Length" unit="cm" :min="0.15" :max="2" :step="0.05" v-model.number="cfg.maxEdgeLen" />
+      <slider label="Growth Force" :min="0.05" :max="1.2" :step="0.02" v-model.number="cfg.growthForce" />
+      <slider label="Noise Bias" :min="0" :max="1" :step="0.05" v-model.number="cfg.noiseStrength" />
+    </template>
 
     <!-- 6. Flow Fields -->
-    <div v-if="algorithm === 'flow-field'" class="sidebar-control algo-section">
-      <div class="algo-sub-header">Vector Flow Field</div>
-      <div class="field-row mt-1">
-        <span class="algo-sub-label">Field Type</span>
-        <select class="algo-mini-select" v-model="cfg.fieldType">
-          <option value="curl">Curl Noise (Divergence-Free)</option>
-          <option value="noise">Simplex FBM Angle</option>
-          <option value="formula">Custom Angle Formula</option>
-        </select>
-      </div>
-      <div class="field-row mt-1">
-        <span class="algo-sub-label">Seed Layout</span>
-        <select class="algo-mini-select" v-model="cfg.seedLayout">
-          <option value="grid">Jittered Grid</option>
-          <option value="ring">Concentric Rings</option>
-          <option value="random">Random Scatter</option>
-        </select>
-      </div>
-
-      <div v-if="cfg.fieldType === 'formula'" class="field-col mt-2">
-        <span class="algo-sub-label">Angle Formula (rad; vars x, y, r, theta, cx, cy)</span>
-        <input class="algo-text-input" type="text" v-model="cfg.angleFormula" />
-      </div>
-
-      <div class="field-grid-2 mt-2">
-        <div v-if="cfg.fieldType !== 'formula'"><span class="algo-sub-label">Noise Scale</span><input class="algo-num-input" type="number" step="0.02" min="0.02" max="1.5" v-model.number="cfg.noiseScale" /></div>
-        <div v-if="cfg.fieldType !== 'formula'"><span class="algo-sub-label">Octaves</span><input class="algo-num-input" type="number" min="1" max="5" v-model.number="cfg.octaves" /></div>
-        <div><span class="algo-sub-label">Min Space (cm)</span><input class="algo-num-input" type="number" step="0.05" min="0" max="3" v-model.number="cfg.minSpacingCm" /></div>
-        <div><span class="algo-sub-label">Step Size (cm)</span><input class="algo-num-input" type="number" step="0.05" min="0.05" max="1.5" v-model.number="cfg.stepSizeCm" /></div>
-        <div><span class="algo-sub-label">Max Steps</span><input class="algo-num-input" type="number" min="10" max="250" step="5" v-model.number="cfg.maxSteps" /></div>
-      </div>
-    </div>
+    <template v-if="algorithm === 'flow-field'">
+      <select-field
+        label="Field Type"
+        v-model="cfg.fieldType"
+        :options="flowFieldTypeOptions"
+      />
+      <select-field
+        label="Seed Layout"
+        v-model="cfg.seedLayout"
+        :options="flowSeedLayoutOptions"
+      />
+      <text-input
+        v-if="cfg.fieldType === 'formula'"
+        label="Angle Formula (rad; x,y,r,theta)"
+        v-model="cfg.angleFormula"
+      />
+      <template v-else>
+        <slider label="Noise Scale" :min="0.02" :max="0.8" :hard-max="2" :step="0.01" v-model.number="cfg.noiseScale" />
+        <slider label="Octaves" :min="1" :max="5" :step="1" v-model.number="cfg.octaves" />
+      </template>
+      <slider label="Min Spacing" unit="cm" :min="0" :max="2" :hard-max="5" :step="0.02" v-model.number="cfg.minSpacingCm" />
+      <slider label="Step Size" unit="cm" :min="0.05" :max="1" :step="0.02" v-model.number="cfg.stepSizeCm" />
+      <slider label="Max Steps" :min="10" :max="250" :step="5" v-model.number="cfg.maxSteps" />
+    </template>
 
     <!-- 7. Strange Attractors -->
-    <div v-if="algorithm === 'attractor'" class="sidebar-control algo-section">
-      <div class="algo-sub-header">Strange Attractor Presets</div>
-      <div class="chip-row">
-        <button
-          v-for="(p, key) in attractorPresets"
-          :key="key"
-          type="button"
-          class="chip-btn"
-          :class="{ active: cfg.attractorType === key }"
-          @click="applyAttractorPreset(key)"
-        >{{ p.label }}</button>
+    <template v-if="algorithm === 'attractor'">
+      <div class="sidebar-control algo-section">
+        <div class="algo-sub-header">Strange Attractor Presets</div>
+        <div class="chip-row">
+          <button
+            v-for="(p, key) in attractorPresets"
+            :key="key"
+            type="button"
+            class="chip-btn"
+            :class="{ active: cfg.attractorType === key }"
+            @click="applyAttractorPreset(key)"
+          >{{ p.label }}</button>
+        </div>
       </div>
 
-      <div class="field-row mt-2">
-        <span class="algo-sub-label">Stroke Style</span>
-        <select class="algo-mini-select" v-model="cfg.style">
-          <option value="orbit">Connected Orbit</option>
-          <option value="tangents">Micro-Tangent Strokes</option>
-        </select>
-      </div>
+      <select-field
+        label="Stroke Style"
+        v-model="cfg.style"
+        :options="attractorStyleOptions"
+      />
 
-      <div class="field-grid-2 mt-2">
-        <div><span class="algo-sub-label">Param a</span><input class="algo-num-input" type="number" step="0.05" v-model.number="cfg.a" /></div>
-        <div><span class="algo-sub-label">Param b</span><input class="algo-num-input" type="number" step="0.05" v-model.number="cfg.b" /></div>
-        <div><span class="algo-sub-label">Param c</span><input class="algo-num-input" type="number" step="0.05" v-model.number="cfg.c" /></div>
-        <div><span class="algo-sub-label">Param d</span><input class="algo-num-input" type="number" step="0.05" v-model.number="cfg.d" /></div>
-      </div>
+      <slider
+        :label="attractorRanges.a.label"
+        :min="attractorRanges.a.min"
+        :max="attractorRanges.a.max"
+        :step="attractorRanges.a.step"
+        v-model.number="cfg.a"
+      />
+      <slider
+        :label="attractorRanges.b.label"
+        :min="attractorRanges.b.min"
+        :max="attractorRanges.b.max"
+        :step="attractorRanges.b.step"
+        v-model.number="cfg.b"
+      />
+      <slider
+        :label="attractorRanges.c.label"
+        :min="attractorRanges.c.min"
+        :max="attractorRanges.c.max"
+        :step="attractorRanges.c.step"
+        v-model.number="cfg.c"
+      />
+      <slider
+        v-if="cfg.attractorType !== 'lorenz'"
+        :label="attractorRanges.d.label"
+        :min="attractorRanges.d.min"
+        :max="attractorRanges.d.max"
+        :step="attractorRanges.d.step"
+        v-model.number="cfg.d"
+      />
 
-      <div v-if="cfg.attractorType === 'lorenz' || cfg.attractorType === 'aizawa'" class="field-grid-2 mt-1">
-        <div><span class="algo-sub-label">3D Yaw (°)</span><input class="algo-num-input" type="number" step="5" v-model.number="cfg.yaw" /></div>
-        <div><span class="algo-sub-label">3D Pitch (°)</span><input class="algo-num-input" type="number" step="5" v-model.number="cfg.pitch" /></div>
-      </div>
+      <template v-if="cfg.attractorType === 'lorenz' || cfg.attractorType === 'aizawa'">
+        <slider label="3D Yaw" unit="°" :min="-180" :max="180" :step="1" v-model.number="cfg.yaw" />
+        <slider label="3D Pitch" unit="°" :min="-90" :max="90" :step="1" v-model.number="cfg.pitch" />
+      </template>
 
-      <div class="field-row mt-2">
-        <span class="algo-sub-label">Total Points</span>
-        <input class="algo-num-input" type="number" min="300" max="12000" step="250" v-model.number="cfg.totalSteps" />
-      </div>
-    </div>
+      <slider label="Total Points" :min="300" :max="12000" :step="100" v-model.number="cfg.totalSteps" />
+    </template>
 
     <!-- 8. Reaction-Diffusion -->
-    <div v-if="algorithm === 'reaction-diffusion'" class="sidebar-control algo-section">
-      <div class="algo-sub-header">Gray-Scott Presets</div>
-      <div class="chip-row">
-        <button
-          v-for="(p, key) in rdPresets"
-          :key="key"
-          type="button"
-          class="chip-btn"
-          :class="{ active: cfg.preset === key }"
-          @click="applyRdPreset(key)"
-        >{{ p.label }}</button>
+    <template v-if="algorithm === 'reaction-diffusion'">
+      <div class="sidebar-control algo-section">
+        <div class="algo-sub-header">Gray-Scott Presets</div>
+        <div class="chip-row">
+          <button
+            v-for="(p, key) in rdPresets"
+            :key="key"
+            type="button"
+            class="chip-btn"
+            :class="{ active: cfg.preset === key }"
+            @click="applyRdPreset(key)"
+          >{{ p.label }}</button>
+        </div>
       </div>
 
-      <div class="field-grid-2 mt-2">
-        <div><span class="algo-sub-label">Feed (f)</span><input class="algo-num-input" type="number" step="0.001" min="0.01" max="0.1" v-model.number="cfg.feed" /></div>
-        <div><span class="algo-sub-label">Kill (k)</span><input class="algo-num-input" type="number" step="0.001" min="0.03" max="0.08" v-model.number="cfg.kill" /></div>
-        <div><span class="algo-sub-label">PDE Steps</span><input class="algo-num-input" type="number" step="200" min="400" max="4500" v-model.number="cfg.steps" /></div>
-        <div><span class="algo-sub-label">Isoline Levels</span><input class="algo-num-input" type="number" min="1" max="8" v-model.number="cfg.levels" /></div>
-        <div><span class="algo-sub-label">Grid Res</span><input class="algo-num-input" type="number" step="8" min="48" max="128" v-model.number="cfg.resolution" /></div>
-        <div><span class="algo-sub-label">Smooth Passes</span><input class="algo-num-input" type="number" min="0" max="2" v-model.number="cfg.smoothPasses" /></div>
-      </div>
-      <div class="algo-hint">Each contour threshold auto-maps to a pen layer when multiple pens are active.</div>
-    </div>
+      <slider label="Feed Rate (f)" :min="0.01" :max="0.09" :step="0.0005" v-model.number="cfg.feed" />
+      <slider label="Kill Rate (k)" :min="0.04" :max="0.075" :step="0.0005" v-model.number="cfg.kill" />
+      <slider label="PDE Steps" :min="400" :max="4500" :step="100" v-model.number="cfg.steps" />
+      <slider label="Isoline Levels" :min="1" :max="8" :step="1" v-model.number="cfg.levels" />
+      <slider label="Grid Resolution" :min="48" :max="128" :step="4" v-model.number="cfg.resolution" />
+      <slider label="Smooth Passes" :min="0" :max="2" :step="1" v-model.number="cfg.smoothPasses" />
+    </template>
 
     <!-- 9. Truchet, Penrose & Isometric Tilings -->
-    <div v-if="algorithm === 'tilings'" class="sidebar-control algo-section">
-      <div class="algo-sub-header">Tiling Family</div>
-      <div class="field-row mt-1">
-        <span class="algo-sub-label">Pattern</span>
-        <select class="algo-mini-select" v-model="cfg.tilingType">
-          <option value="multiscale-truchet">Multi-Scale Truchet Arcs</option>
-          <option value="diagonal-truchet">Diagonal Truchet Maze</option>
-          <option value="penrose">Penrose P3 Rhombi (Aperiodic)</option>
-          <option value="isometric">Isometric Cubes + Hatch</option>
-        </select>
-      </div>
+    <template v-if="algorithm === 'tilings'">
+      <select-field
+        label="Tiling Pattern"
+        v-model="cfg.tilingType"
+        :options="tilingTypeOptions"
+      />
 
       <template v-if="cfg.tilingType === 'penrose'">
-        <div class="field-row mt-2">
-          <span class="algo-sub-label">Deflation Depth (1..5)</span>
-          <input class="algo-num-input" type="number" min="1" max="5" v-model.number="cfg.subdivisions" />
-        </div>
-        <label class="algo-check-label mt-2">
-          <input type="checkbox" v-model="cfg.showArcs" />
-          <span>Draw Matching-Rule Arcs (Pen 3)</span>
-        </label>
-        <div class="algo-hint">Pen 1 = Thin rhombi, Pen 2 = Thick rhombi, Pen 3 = Matching arcs.</div>
+        <slider label="Deflation Depth" :min="1" :max="5" :step="1" v-model.number="cfg.subdivisions" />
+        <toggle label="Matching-Rule Arcs (Pen 3)" v-model="cfg.showArcs" />
       </template>
 
       <template v-else>
-        <div class="field-grid-2 mt-2">
-          <div><span class="algo-sub-label">Grid Columns</span><input class="algo-num-input" type="number" min="3" max="24" v-model.number="cfg.gridSize" /></div>
-          <div v-if="cfg.tilingType === 'multiscale-truchet'">
-            <span class="algo-sub-label">Quadtree Depth</span>
-            <input class="algo-num-input" type="number" min="1" max="3" v-model.number="cfg.subdivisions" />
-          </div>
-          <div v-if="cfg.tilingType === 'multiscale-truchet'">
-            <span class="algo-sub-label">Split Prob</span>
-            <input class="algo-num-input" type="number" step="0.05" min="0.1" max="0.85" v-model.number="cfg.splitProb" />
-          </div>
-          <div>
-            <span class="algo-sub-label">{{ cfg.tilingType === 'isometric' ? 'Hatch Lines' : 'Concentric Lines' }}</span>
-            <input class="algo-num-input" type="number" min="0" max="6" v-model.number="cfg.concentricArcs" />
-          </div>
-        </div>
+        <slider label="Grid Columns" :min="3" :max="24" :step="1" v-model.number="cfg.gridSize" />
+        <template v-if="cfg.tilingType === 'multiscale-truchet'">
+          <slider label="Quadtree Depth" :min="1" :max="3" :step="1" v-model.number="cfg.subdivisions" />
+          <slider label="Split Probability" :min="0.1" :max="0.85" :step="0.05" v-model.number="cfg.splitProb" />
+        </template>
+        <slider
+          :label="cfg.tilingType === 'isometric' ? 'Hatch Lines' : 'Concentric Lines'"
+          :min="0"
+          :max="6"
+          :step="1"
+          v-model.number="cfg.concentricArcs"
+        />
       </template>
-    </div>
+    </template>
 
     <!-- 10. Voronoi, Delaunay & TSP Art -->
-    <div v-if="algorithm === 'voronoi-tsp'" class="sidebar-control algo-section">
-      <div class="algo-sub-header">Voronoi / Delaunay / TSP Art</div>
-      <div class="field-row mt-1">
-        <span class="algo-sub-label">Output Style</span>
-        <select class="algo-mini-select" v-model="cfg.outputMode">
-          <option value="voronoi">Voronoi Cells</option>
-          <option value="delaunay">Delaunay Mesh</option>
-          <option value="tsp">Single-Line TSP Art</option>
-          <option value="stipple">Stipple Spirals</option>
-        </select>
-      </div>
-      <div class="field-row mt-1">
-        <span class="algo-sub-label">Point Distribution</span>
-        <select class="algo-mini-select" v-model="cfg.distribution">
-          <option value="noise">Noise-Weighted</option>
-          <option value="phyllotaxis">Golden Spiral</option>
-          <option value="radial">Radial Density</option>
-        </select>
-      </div>
-      <div class="field-grid-2 mt-2">
-        <div><span class="algo-sub-label">Points</span><input class="algo-num-input" type="number" min="12" max="500" step="10" v-model.number="cfg.pointCount" /></div>
-        <div><span class="algo-sub-label">Lloyd Iters</span><input class="algo-num-input" type="number" min="0" max="12" v-model.number="cfg.lloydIterations" /></div>
-        <div v-if="cfg.outputMode === 'voronoi' || cfg.outputMode === 'delaunay'">
-          <span class="algo-sub-label">Cell Inset</span>
-          <input class="algo-num-input" type="number" step="0.02" min="0" max="0.45" v-model.number="cfg.cellInset" />
-        </div>
-      </div>
+    <template v-if="algorithm === 'voronoi-tsp'">
+      <select-field
+        label="Output Style"
+        v-model="cfg.outputMode"
+        :options="voronoiOutputOptions"
+      />
+      <select-field
+        label="Point Distribution"
+        v-model="cfg.distribution"
+        :options="voronoiDistOptions"
+      />
+      <slider label="Points" :min="12" :max="500" :step="4" v-model.number="cfg.pointCount" />
+      <slider label="Lloyd Iterations" :min="0" :max="12" :step="1" v-model.number="cfg.lloydIterations" />
+      <slider
+        v-if="cfg.outputMode === 'voronoi' || cfg.outputMode === 'delaunay'"
+        label="Cell Inset"
+        :min="0"
+        :max="0.45"
+        :step="0.01"
+        v-model.number="cfg.cellInset"
+      />
 
-      <!-- Optional Image Brightness Stippling / TSP -->
-      <div class="mt-2 image-upload-box">
+      <div class="sidebar-control algo-section">
         <span class="algo-sub-label">Optional Image Density Map (Stipple / TSP)</span>
-        <div class="d-flex align-items-center gap-1 mt-1">
+        <div class="d-flex align-items-center mt-1" style="gap: 6px;">
           <input type="file" accept="image/*" class="algo-file-input" @change="onImageUpload" />
           <button
             v-if="cfg.imageDensity"
@@ -416,11 +332,15 @@
         </div>
         <div v-if="cfg.imageName" class="algo-hint">Loaded: <code>{{ cfg.imageName }}</code></div>
       </div>
-    </div>
+    </template>
   </div>
 </template>
 
 <script>
+import Slider from './Slider.vue';
+import SelectField from './SelectField.vue';
+import Toggle from './Toggle.vue';
+import TextInput from './TextInput.vue';
 import {
   ALGORITHMS,
   SUPERFORMULA_PRESETS,
@@ -432,6 +352,12 @@ import {
 
 export default {
   name: 'AlgorithmControls',
+  components: {
+    Slider,
+    SelectField,
+    Toggle,
+    TextInput,
+  },
   props: {
     algorithm: { type: String, default: 'rad-lines' },
     algoConfigs: { type: Object, required: true },
@@ -446,6 +372,54 @@ export default {
       lsystemPresets: LSYSTEM_PRESETS,
       attractorPresets: ATTRACTOR_PRESETS,
       rdPresets: RD_PRESETS,
+      occlusionOrderOptions: [
+        { value: 'firstOnTop', text: 'First on Top (inner masks outer)' },
+        { value: 'lastOnTop', text: 'Last on Top (outer masks inner)' },
+      ],
+      superformulaModeOptions: [
+        { value: 'superformula', text: 'Gielis Superformula' },
+        { value: 'rose', text: 'Rose Curve (Rhodonea)' },
+      ],
+      harmonographModeOptions: [
+        { value: 'harmonograph', text: '4-Pendulum Harmonograph' },
+        { value: 'hypotrochoid', text: 'Hypotrochoid (Spirograph)' },
+        { value: 'epitrochoid', text: 'Epitrochoid' },
+      ],
+      lsystemModeOptions: [
+        { value: 'chunks', text: 'Target Depth (chunked)' },
+        { value: 'generations', text: 'Nested Generations (1..D)' },
+      ],
+      flowFieldTypeOptions: [
+        { value: 'curl', text: 'Curl Noise (Divergence-Free)' },
+        { value: 'noise', text: 'Simplex FBM Angle' },
+        { value: 'formula', text: 'Custom Angle Formula' },
+      ],
+      flowSeedLayoutOptions: [
+        { value: 'grid', text: 'Jittered Grid' },
+        { value: 'ring', text: 'Concentric Rings' },
+        { value: 'random', text: 'Random Scatter' },
+      ],
+      attractorStyleOptions: [
+        { value: 'orbit', text: 'Connected Orbit' },
+        { value: 'tangents', text: 'Micro-Tangent Strokes' },
+      ],
+      tilingTypeOptions: [
+        { value: 'multiscale-truchet', text: 'Multi-Scale Truchet Arcs' },
+        { value: 'diagonal-truchet', text: 'Diagonal Truchet Maze' },
+        { value: 'penrose', text: 'Penrose P3 Rhombi (Aperiodic)' },
+        { value: 'isometric', text: 'Isometric Cubes + Hatch' },
+      ],
+      voronoiOutputOptions: [
+        { value: 'voronoi', text: 'Voronoi Cells' },
+        { value: 'delaunay', text: 'Delaunay Mesh' },
+        { value: 'tsp', text: 'Single-Line TSP Art' },
+        { value: 'stipple', text: 'Stipple Spirals' },
+      ],
+      voronoiDistOptions: [
+        { value: 'noise', text: 'Noise-Weighted' },
+        { value: 'phyllotaxis', text: 'Golden Spiral' },
+        { value: 'radial', text: 'Radial Density' },
+      ],
     };
   },
   computed: {
@@ -454,6 +428,40 @@ export default {
     },
     cfg() {
       return this.algoConfigs[this.algorithm] || {};
+    },
+    attractorRanges() {
+      const type = this.cfg.attractorType || 'lorenz';
+      if (type === 'lorenz') {
+        return {
+          a: { label: 'Sigma (a)', min: 1, max: 30, step: 0.5 },
+          b: { label: 'Rho (b)', min: 5, max: 50, step: 0.5 },
+          c: { label: 'Beta (c)', min: 0.5, max: 8, step: 0.05 },
+          d: { label: 'Param d', min: -5, max: 5, step: 0.1 },
+        };
+      }
+      if (type === 'aizawa') {
+        return {
+          a: { label: 'Param a', min: 0.2, max: 1.5, step: 0.01 },
+          b: { label: 'Param b', min: 0.1, max: 1.5, step: 0.01 },
+          c: { label: 'Param c', min: 0.1, max: 1.5, step: 0.01 },
+          d: { label: 'Param d', min: 1.0, max: 6.0, step: 0.05 },
+        };
+      }
+      if (type === 'ikeda') {
+        return {
+          a: { label: 'Param u (a)', min: 0.5, max: 0.99, step: 0.005 },
+          b: { label: 'Param b', min: 0, max: 2, step: 0.05 },
+          c: { label: 'Param c', min: 1, max: 12, step: 0.1 },
+          d: { label: 'Param d', min: 0, max: 3, step: 0.05 },
+        };
+      }
+      // Clifford & Peter de Jong
+      return {
+        a: { label: 'Param a', min: -3.5, max: 3.5, step: 0.02 },
+        b: { label: 'Param b', min: -3.5, max: 3.5, step: 0.02 },
+        c: { label: 'Param c', min: -3.5, max: 3.5, step: 0.02 },
+        d: { label: 'Param d', min: -3.5, max: 3.5, step: 0.02 },
+      };
     },
   },
   methods: {
@@ -573,24 +581,6 @@ export default {
   display: block;
 }
 
-.algo-tag {
-  font-size: 10px;
-  background: #334155;
-  color: #93c5fd;
-  padding: 1px 6px;
-  border-radius: 3px;
-}
-
-.algo-check-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #e5e5e5;
-  cursor: pointer;
-}
-
 .chip-row {
   display: flex;
   flex-wrap: wrap;
@@ -615,43 +605,6 @@ export default {
   }
 }
 
-.field-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.field-col {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.field-grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
-.field-grid-3 {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 5px;
-}
-
-.algo-mini-select {
-  background: #1a1a1a;
-  color: #f0f0f0;
-  border: 1px solid #484848;
-  border-radius: 3px;
-  font-size: 11px;
-  padding: 2px 5px;
-  max-width: 175px;
-}
-
-.algo-num-input,
-.algo-text-input,
 .algo-textarea {
   width: 100%;
   background: #1a1a1a;
@@ -659,11 +612,8 @@ export default {
   border: 1px solid #484848;
   border-radius: 3px;
   font-size: 11px;
-  padding: 2px 5px;
+  padding: 4px 6px;
   font-family: monospace;
-}
-
-.algo-textarea {
   resize: vertical;
   line-height: 1.3;
 }

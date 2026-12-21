@@ -6,7 +6,7 @@
       </div>
       <div class="control-label">
         <div class="control-output">
-          <input :disabled="disabled" type="number" :step="step" :min="min" :max="hardMax || max" :value="value" @change="onTextChange">
+          <input :disabled="disabled" type="number" :step="step" :min="min" :max="hardMax !== null ? hardMax : max" :value="value" @change="onTextChange">
         </div>{{ label }}<span v-if="unit" class="ml-1 text-muted">({{ unit }})</span>
       </div>
       <div>
@@ -85,3 +85,9 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.control-output input {
+  width: 62px;
+}
+</style>
