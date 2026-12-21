@@ -1,4 +1,6 @@
 import { generateIterations } from '../generator';
+import { describePenRule } from '../pens';
+import { buildPrettyFormula } from '../prettyFormula';
 import { applyHiddenLineOcclusion } from './occlusion';
 import { generateSuperformula, SUPERFORMULA_PRESETS } from './superformula';
 import { generateHarmonograph, HARMONOGRAPH_PRESETS } from './harmonograph';
@@ -236,6 +238,35 @@ export function generateArtwork(params) {
     result = {
       ...result,
       items: applyHiddenLineOcclusion(result.items, { order: occlusionOrder }),
+    };
+  }
+
+  if (result) {
+    const itemCount = Array.isArray(result.items) ? result.items.length : 0;
+    const penRule =
+      (result.formulaSummary && result.formulaSummary.penRule) ||
+      describePenRule({
+        pens: params.pens,
+        penMode: params.penMode,
+        penStep: params.penStep,
+        penFormula: params.penFormula,
+        quantity: itemCount,
+      });
+    const extra = {
+      itemCount,
+      thresholds: result.formulaSummary && result.formulaSummary.thresholds,
+      gridW: result.formulaSummary && result.formulaSummary.gridW,
+      gridH: result.formulaSummary && result.formulaSummary.gridH,
+      presetLabel: result.formulaSummary && result.formulaSummary.presetLabel,
+    };
+    const pretty = buildPrettyFormula(algorithm, { ...payload, penRule }, extra);
+    result = {
+      ...result,
+      formulaSummary: {
+        ...(result.formulaSummary || {}),
+        ...pretty,
+        penRule,
+      },
     };
   }
 

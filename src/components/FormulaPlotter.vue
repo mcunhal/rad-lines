@@ -53,7 +53,7 @@
       </div>
     </div>
 
-    <!-- Full Formula with Symbolic Form + All Parameters & Imposed Formulas Substituted -->
+    <!-- Pretty Human-Readable Formula Card -->
     <div v-if="formulaSummary && showFullFormula" class="full-formula-card">
       <div class="formula-card-head">
         <span class="formula-card-title">{{ formulaSummary.title }}</span>
@@ -61,43 +61,46 @@
           <button
             type="button"
             class="ftab-btn"
+            :class="{ active: formulaDisplay === 'active' }"
+            @click="formulaDisplay = 'active'"
+          >Live Equation</button>
+          <button
+            type="button"
+            class="ftab-btn"
+            :class="{ active: formulaDisplay === 'general' }"
+            @click="formulaDisplay = 'general'"
+          >General Form</button>
+          <button
+            type="button"
+            class="ftab-btn"
             :class="{ active: formulaDisplay === 'both' }"
             @click="formulaDisplay = 'both'"
           >Both</button>
-          <button
-            type="button"
-            class="ftab-btn"
-            :class="{ active: formulaDisplay === 'substituted' }"
-            @click="formulaDisplay = 'substituted'"
-          >Substituted</button>
-          <button
-            type="button"
-            class="ftab-btn"
-            :class="{ active: formulaDisplay === 'symbolic' }"
-            @click="formulaDisplay = 'symbolic'"
-          >Symbolic</button>
         </div>
       </div>
 
-      <div v-if="(formulaDisplay === 'both' || formulaDisplay === 'symbolic') && formulaSummary.symbolic && formulaSummary.symbolic.length" class="formula-block">
-        <span class="formula-tag tag-sym">Form</span>
-        <div class="formula-lines">
-          <div v-for="(line, li) in formulaSummary.symbolic" :key="'sym-' + li" class="formula-line sym-line">{{ line }}</div>
-        </div>
+      <div v-if="(formulaDisplay === 'both' || formulaDisplay === 'general') && formulaSummary.general && formulaSummary.general.length" class="pretty-eq-section">
+        <div v-if="formulaDisplay === 'both'" class="eq-sub-caption">General Form</div>
+        <div
+          v-for="(lineHtml, li) in formulaSummary.general"
+          :key="'gen-' + li"
+          class="pretty-eq-line gen-line"
+          v-html="lineHtml"
+        ></div>
       </div>
 
-      <div v-if="(formulaDisplay === 'both' || formulaDisplay === 'substituted') && formulaSummary.substituted && formulaSummary.substituted.length" class="formula-block">
-        <span class="formula-tag tag-sub">Active</span>
-        <div class="formula-lines">
-          <div v-for="(line, li) in formulaSummary.substituted" :key="'sub-' + li" class="formula-line sub-line">{{ line }}</div>
-        </div>
+      <div v-if="(formulaDisplay === 'both' || formulaDisplay === 'active') && formulaSummary.active && formulaSummary.active.length" class="pretty-eq-section">
+        <div v-if="formulaDisplay === 'both'" class="eq-sub-caption">With Active Parameters &amp; Imposed Formulas</div>
+        <div
+          v-for="(lineHtml, li) in formulaSummary.active"
+          :key="'act-' + li"
+          class="pretty-eq-line act-line"
+          v-html="lineHtml"
+        ></div>
       </div>
 
-      <div v-if="formulaSummary.penRule" class="formula-block">
-        <span class="formula-tag tag-pen">Pen</span>
-        <div class="formula-lines">
-          <div class="formula-line pen-line">{{ formulaSummary.penRule }}</div>
-        </div>
+      <div v-if="formulaSummary.badges && formulaSummary.badges.length" class="formula-badges">
+        <span v-for="(badge, bi) in formulaSummary.badges" :key="'b-' + bi" class="f-badge">{{ badge }}</span>
       </div>
     </div>
 
@@ -323,7 +326,7 @@ export default {
       lastSchemaSignature: '',
       viewMode: 'separate', // 'separate' | 'overlay' | 'xy'
       showFullFormula: true,
-      formulaDisplay: 'both', // 'both' | 'substituted' | 'symbolic'
+      formulaDisplay: 'active', // 'active' | 'general' | 'both'
       hoveredIndex: null,
       chartW: 260,
       chartH: 102,
@@ -643,11 +646,11 @@ export default {
 }
 
 .full-formula-card {
-  background: #181a1f;
-  border: 1px solid #353b48;
-  border-radius: 4px;
-  padding: 6px 9px;
-  margin-bottom: 6px;
+  background: linear-gradient(180deg, #1b1e26 0%, #171920 100%);
+  border: 1px solid #353c4d;
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-bottom: 7px;
 }
 
 .formula-card-head {
@@ -655,12 +658,13 @@ export default {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
 
 .formula-card-title {
   font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.02em;
   color: #93c5fd;
 }
 
@@ -668,7 +672,7 @@ export default {
   display: flex;
   background: #252830;
   border: 1px solid #3d4352;
-  border-radius: 3px;
+  border-radius: 4px;
   overflow: hidden;
 }
 
@@ -677,7 +681,7 @@ export default {
   color: #9ca3af;
   border: none;
   font-size: 10px;
-  padding: 1px 6px;
+  padding: 2px 7px;
   cursor: pointer;
   &.active {
     background: #1c76e1;
@@ -685,62 +689,80 @@ export default {
   }
 }
 
-.formula-block {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  margin-top: 3px;
+.pretty-eq-section {
+  & + .pretty-eq-section {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid #2b3140;
+  }
 }
 
-.formula-tag {
+.eq-sub-caption {
   font-size: 9px;
-  font-weight: 700;
   text-transform: uppercase;
-  padding: 1px 5px;
-  border-radius: 3px;
-  min-width: 44px;
-  text-align: center;
-  margin-top: 2px;
-  flex-shrink: 0;
+  letter-spacing: 0.07em;
+  color: #7c89a6;
+  margin-bottom: 2px;
 }
 
-.tag-sym {
-  background: #312e81;
-  color: #c7d2fe;
-}
-
-.tag-sub {
-  background: #064e3b;
-  color: #a7f3d0;
-}
-
-.tag-pen {
-  background: #4c1d95;
-  color: #ddd6fe;
-}
-
-.formula-lines {
-  flex: 1;
-  min-width: 0;
-}
-
-.formula-line {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
-  line-height: 1.4;
+.pretty-eq-line {
+  font-family: 'Cambria Math', 'STIX Two Math', Georgia, 'Times New Roman', serif;
+  font-size: 14px;
+  line-height: 1.65;
+  letter-spacing: 0.01em;
   word-break: break-word;
+
+  ::v-deep sup {
+    font-size: 0.72em;
+    line-height: 0;
+    vertical-align: super;
+    color: #bae6fd;
+  }
+
+  ::v-deep sub {
+    font-size: 0.72em;
+    line-height: 0;
+    vertical-align: sub;
+    color: #cbd5e1;
+  }
+
+  ::v-deep .math-user {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.86em;
+    background: rgba(251, 191, 36, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    color: #fde68a;
+    border-radius: 3px;
+    padding: 0 4px;
+    margin: 0 1px;
+    white-space: nowrap;
+  }
 }
 
-.sym-line {
+.gen-line {
   color: #cbd5e1;
 }
 
-.sub-line {
-  color: #fde68a;
+.act-line {
+  color: #f8fafc;
 }
 
-.pen-line {
-  color: #e9d5ff;
+.formula-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid #262c3a;
+}
+
+.f-badge {
+  font-size: 10px;
+  color: #a5b4cf;
+  background: #232734;
+  border: 1px solid #343b4e;
+  border-radius: 10px;
+  padding: 1px 7px;
 }
 
 .series-toggles {

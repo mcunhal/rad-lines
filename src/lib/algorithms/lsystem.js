@@ -296,5 +296,8 @@ export function generateLSystem(params) {
     { key: 'penLayer', label: 'Pen Layer', unit: '#', color: '#fb7185', isStep: true, defaultSelected: false },
   ];
 
-  return finalizeAlgorithmItems(rawShapes, params, {}, { seriesDefs, formulaSummary });
+  return finalizeAlgorithmItems(rawShapes, params, {}, {
+    seriesDefs,
+    formulaSummary: { ...formulaSummary, presetLabel: preset.label },
+  });
 }
