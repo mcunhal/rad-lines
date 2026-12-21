@@ -41,7 +41,7 @@ export function userTerm(raw, { parensIfCompound = false, title = '' } = {}) {
   const isCompound = /[+\-*/]/.test(rawTrim) && !/^\([^()]+\)$/.test(rawTrim);
   const inner = parensIfCompound && isCompound ? `(${cleaned})` : cleaned;
   const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
-  return `<span class="math-user"${titleAttr}>${inner}</span>`;
+  return rawSlot(`<span class="math-user"${titleAttr}>${inner}</span>`);
 }
 
 /**
@@ -54,16 +54,20 @@ export function numStr(val, maxDecimals = 3) {
   return String(rounded).replace('-', '−');
 }
 
+export function rawSlot(html) {
+  return `\uE010${html}\uE011`;
+}
+
 /**
  * Convert an ASCII-math template string into clean HTML typography:
- * - `x_{k+1}` or `x_k` -> `<i>x</i><sub>k+1</sub>`
- * - `e^(expr)` or `z^3` -> `<i>e</i><sup>expr</sup>`
- * - `<<...>>` -> raw trusted HTML snippet (used for already-escaped userTerm spans)
+ * - `x_{k+1}` or `x_k` -> `x<sub>k+1</sub>`
+ * - `e^(expr)` or `z^3` -> `e<sup>expr</sup>`
+ * - rawSlot(html) -> trusted HTML snippet (used for already-escaped userTerm spans)
  */
 export function mathHtml(template) {
-  // Stash trusted raw HTML segments wrapped in <<...>>
+  // Stash trusted raw HTML segments wrapped in private-use sentinels
   const slots = [];
-  let s = String(template || '').replace(/<<([\s\S]*?)>>/g, (_, inner) => {
+  let s = String(template || '').replace(/\uE010([\s\S]*?)\uE011/g, (_, inner) => {
     const idx = slots.length;
     slots.push(inner);
     return `\uE000${idx}\uE001`;
@@ -134,8 +138,8 @@ export function buildPrettyFormula(algorithm, params, extra = {}) {
 
   const minR = Number(minRadius) || 0;
   const minA = Number(minAngle) || 0;
-  const radiusExpr = minR === 0 ? `<<${sfHtml}>>` : `${numStr(minR, 2)} + <<${sfHtml}>>`;
-  const angleOffsetExpr = minA === 0 ? `<<${rfHtml}>>°` : `${numStr(minA, 1)}° + <<${rfHtml}>>°`;
+  const radiusExpr = minR === 0 ? `${sfHtml}` : `${numStr(minR, 2)} + ${sfHtml}`;
+  const angleOffsetExpr = minA === 0 ? `${rfHtml}°` : `${numStr(minA, 1)}° + ${rfHtml}°`;
 
   if (algorithm === 'rad-lines') {
     const hasCustom = Boolean(customPath && customPath.trim() !== '');
@@ -147,8 +151,8 @@ export function buildPrettyFormula(algorithm, params, extra = {}) {
           mathHtml('y′(p, i) = S(i)·(p_x·sin φ + p_y·cos φ) + Y(i),   φ = R(i)'),
         ],
         active: [
-          mathHtml(`x′(p, i) = <<${sfHtml}>>·(p_x·cos(<<${rfHtml}>>°) − p_y·sin(<<${rfHtml}>>°)) + <<${xfHtml}>>`),
-          mathHtml(`y′(p, i) = <<${sfHtml}>>·(p_x·sin(<<${rfHtml}>>°) + p_y·cos(<<${rfHtml}>>°)) + <<${yfHtml}>>`),
+          mathHtml(`x′(p, i) = ${sfHtml}·(p_x·cos(${rfHtml}°) − p_y·sin(${rfHtml}°)) + ${xfHtml}`),
+          mathHtml(`y′(p, i) = ${sfHtml}·(p_x·sin(${rfHtml}°) + p_y·cos(${rfHtml}°)) + ${yfHtml}`),
         ],
         badges: [...baseBadges, `Curve: ${curve}(${numStr(roundness, 1)})`],
       };
@@ -164,7 +168,7 @@ export function buildPrettyFormula(algorithm, params, extra = {}) {
           mathHtml('θ_k(i) = (Δα / N)·k + α_0 + R(i),   center = (w/2, h/2)'),
         ],
         active: [
-          mathHtml(`r_k(i) = rand(${numStr(minRadius, 2)}…${numStr(maxRadius, 2)} cm) + <<${sfHtml}>>`),
+          mathHtml(`r_k(i) = rand(${numStr(minRadius, 2)}…${numStr(maxRadius, 2)} cm) + ${sfHtml}`),
           mathHtml(`θ_k(i) = ${stepDeg}°·k + ${angleOffsetExpr}   (k = 0…${sides})`),
         ],
         badges: [...baseBadges, `Center: (${cxStr}, ${cyStr}) cm`, `Seed: ${seed}`, `${curve}`],
@@ -178,8 +182,8 @@ export function buildPrettyFormula(algorithm, params, extra = {}) {
         mathHtml('x_k(i) = X(i) + R(i)·sin θ_k(i),   y_k(i) = Y(i) + R(i)·cos θ_k(i)'),
       ],
       active: [
-        mathHtml(`x_k(i) = <<${xfHtml}>> + (${radiusExpr}) · sin(${stepDeg}°·k + ${angleOffsetExpr})`),
-        mathHtml(`y_k(i) = <<${yfHtml}>> + (${radiusExpr}) · cos(${stepDeg}°·k + ${angleOffsetExpr})`),
+        mathHtml(`x_k(i) = ${xfHtml} + (${radiusExpr}) · sin(${stepDeg}°·k + ${angleOffsetExpr})`),
+        mathHtml(`y_k(i) = ${yfHtml} + (${radiusExpr}) · cos(${stepDeg}°·k + ${angleOffsetExpr})`),
       ],
       badges: [...baseBadges, `Sides: ${sides}`, `Curve: ${curve}(${numStr(roundness, 1)})`],
     };
@@ -200,7 +204,7 @@ export function buildPrettyFormula(algorithm, params, extra = {}) {
         ],
         active: [
           mathHtml(`r(θ, i) = (${radiusExpr}) · (cos((${p}/${q})θ)${offTerm})`),
-          mathHtml(`φ(i) = ${angleOffsetExpr},   center(i) = (<<${xfHtml}>>, <<${yfHtml}>>)`),
+          mathHtml(`φ(i) = ${angleOffsetExpr},   center(i) = (${xfHtml}, ${yfHtml})`),
         ],
         badges: [...baseBadges, `k = ${p}/${q} (${numStr(p / q, 2)})`, `θ ∈ [0, ${q}·2π]`],
       };
@@ -228,8 +232,8 @@ export function buildPrettyFormula(algorithm, params, extra = {}) {
         mathHtml('(x, y) = (X(i) + R(i)·r̂(θ)·cos(θ + φ),  Y(i) + R(i)·r̂(θ)·sin(θ + φ))'),
       ],
       active: [
-        mathHtml(`r(θ, i) = ( |cos(<<${mHtml}>>·θ/4)${divA}|^{<<${n2Html}>>} + |sin(<<${mHtml}>>·θ/4)${divB}|^{<<${n3Html}>>} )^{−1 / <<${n1Html}>>}`),
-        mathHtml(`R(i) = ${radiusExpr},   φ(i) = ${angleOffsetExpr},   center = (<<${xfHtml}>>, <<${yfHtml}>>)`),
+        mathHtml(`r(θ, i) = ( |cos(${mHtml}·θ/4)${divA}|^{${n2Html}} + |sin(${mHtml}·θ/4)${divB}|^{${n3Html}} )^{−1 / ${n1Html}}`),
+        mathHtml(`R(i) = ${radiusExpr},   φ(i) = ${angleOffsetExpr},   center = (${xfHtml}, ${yfHtml})`),
       ],
       badges: [...baseBadges, `t = i / ${Math.max(1, n - 1)}`, `a = ${numStr(a, 2)}, b = ${numStr(b, 2)}`],
     };
@@ -310,7 +314,7 @@ export function buildPrettyFormula(algorithm, params, extra = {}) {
         mathHtml('Turtle step: p_{k+1} = p_k + L·(cos θ_k, sin θ_k),   θ_{k+1} = θ_k ± δ'),
       ],
       active: [
-        mathHtml(`ω_0 = <<${axHtml}>>  ;   Rules: <<${rulesHtml}>>`),
+        mathHtml(`ω_0 = ${axHtml}  ;   Rules: ${rulesHtml}`),
         mathHtml(`Turn angle δ = ${angle}°,   Initial heading θ_0 = ${startAngle}°,   Depth D = ${depth}`),
       ],
       badges: [...baseBadges, `Mode: ${algoConfig.renderMode || 'chunks'}`, `Draw: "${algoConfig.drawSymbols || 'F'}"`],
@@ -356,7 +360,7 @@ export function buildPrettyFormula(algorithm, params, extra = {}) {
           mathHtml('RK2 midpoint: p_{k+1} = p_k + Δs · v(p_k + ½·Δs·v(p_k))'),
         ],
         active: [
-          mathHtml(`θ(x, y) = <<${afHtml}>>   →   v(x, y) = (cos θ, sin θ)`),
+          mathHtml(`θ(x, y) = ${afHtml}   →   v(x, y) = (cos θ, sin θ)`),
           mathHtml(`RK2 step Δs = ${ds} cm,   min spacing = ${ms} cm,   max steps = ${steps}`),
         ],
         badges: [...baseBadges, `Seeds: ${algoConfig.seedLayout || 'grid'}`],
@@ -476,11 +480,11 @@ export function buildPrettyFormula(algorithm, params, extra = {}) {
     return {
       title: `Gray-Scott Reaction-Diffusion (${extra.presetLabel || algoConfig.preset || 'Coral'})`,
       general: [
-        mathHtml('∂u/∂t = D_u∇^2u − uv^2 + f(1 − u),   ∂v/∂t = D_v∇^2v + uv^2 − (f + k)v'),
+        mathHtml('∂u/∂t = D_u∇^{2}u − uv^2 + f(1 − u),   ∂v/∂t = D_v∇^{2}v + uv^2 − (f + k)v'),
         mathHtml('Marching Squares isolines: { (x, y) : v(x, y) = c_l }'),
       ],
       active: [
-        mathHtml(`∂u/∂t = ∇^2u − uv^2 + ${numStr(f, 4)}(1 − u),   ∂v/∂t = 0.5∇^2v + uv^2 − ${fk}v`),
+        mathHtml(`∂u/∂t = ∇^{2}u − uv^2 + ${numStr(f, 4)}(1 − u),   ∂v/∂t = 0.5∇^{2}v + uv^2 − ${fk}v`),
         ...(thresh ? [mathHtml(`Contour levels v ∈ { ${thresh} }`)] : []),
       ],
       badges: [
