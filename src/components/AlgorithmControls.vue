@@ -145,6 +145,43 @@
         <textarea class="algo-textarea" rows="3" v-model="cfg.rules"></textarea>
       </div>
       <text-input label="Draw Symbols" v-model="cfg.drawSymbols" />
+
+      <div class="sidebar-control algo-section">
+        <button
+          type="button"
+          class="ref-toggle-btn"
+          @click="showLSystemRef = !showLSystemRef"
+        >
+          <span>L-System Language Reference</span>
+          <span class="ref-chevron">{{ showLSystemRef ? '▾' : '▸' }}</span>
+        </button>
+        <div v-if="showLSystemRef" class="lsys-ref-card">
+          <div class="lsys-ref-section-title">Turtle Commands</div>
+          <table class="lsys-ref-table">
+            <tbody>
+              <tr><td><code>F</code>, <code>G</code>…</td><td>Move forward 1 step &amp; draw (any char in <strong>Draw Symbols</strong>)</td></tr>
+              <tr><td><code>f</code></td><td>Move forward 1 step without drawing (pen up)</td></tr>
+              <tr><td><code>+</code></td><td>Turn clockwise by <strong>Turn Angle</strong> (δ)</td></tr>
+              <tr><td><code>-</code></td><td>Turn counter-clockwise by <strong>Turn Angle</strong> (δ)</td></tr>
+              <tr><td><code>|</code></td><td>Reverse direction (turn 180°)</td></tr>
+              <tr><td><code>[</code></td><td>Push position &amp; heading onto stack (start branch)</td></tr>
+              <tr><td><code>]</code></td><td>Pop saved position &amp; heading (end branch, pen up)</td></tr>
+              <tr><td><code>X</code>, <code>Y</code>…</td><td>Non-drawing variables (used only for rewriting)</td></tr>
+            </tbody>
+          </table>
+          <div class="lsys-ref-section-title">Grammar &amp; Syntax</div>
+          <ul class="lsys-ref-notes">
+            <li><strong>Axiom (ω₀)</strong>: Initial string before rewriting (depth 0).</li>
+            <li><strong>Rules</strong>: Single-char <code>A=Replacement</code> per line or separated by <code>;</code>. Symbols without a rule stay unchanged.</li>
+            <li><strong>Draw Symbols</strong>: Characters that draw forward (e.g. <code>F</code> for Koch/Fern, <code>AB</code> for Gosper/Sierpinski).</li>
+            <li><strong>Output Mode</strong>: <em>Target Depth</em> splits the final curve into <em>Path Chunks</em> for multi-pen/animation; <em>Nested Generations</em> overlays depths <code>1..D</code>.</li>
+          </ul>
+          <div class="lsys-ref-example">
+            <span>Example (Branching Bush):</span>
+            <code>Axiom: F</code> · <code>F=FF+[+F-F-F]-[-F+F+F]</code> · <code>δ=22°</code>
+          </div>
+        </div>
+      </div>
     </template>
 
     <!-- 5. Differential Growth Contours -->
@@ -398,6 +435,7 @@ export default {
   },
   data() {
     return {
+      showLSystemRef: true,
       algorithms: ALGORITHMS,
       superformulaPresets: SUPERFORMULA_PRESETS,
       harmonographPresets: HARMONOGRAPH_PRESETS,
@@ -688,6 +726,105 @@ export default {
   line-height: 1.35;
   code {
     color: #fbbf24;
+  }
+}
+
+.ref-toggle-btn {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #232830;
+  color: #93c5fd;
+  border: 1px solid #374151;
+  border-radius: 3px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  &:hover {
+    background: #2b323d;
+  }
+}
+
+.ref-chevron {
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.lsys-ref-card {
+  margin-top: 6px;
+  background: #1b1f26;
+  border: 1px solid #323945;
+  border-radius: 4px;
+  padding: 7px 8px;
+  font-size: 10.5px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.lsys-ref-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #93c5fd;
+  margin-bottom: 4px;
+  &:not(:first-child) {
+    margin-top: 7px;
+  }
+}
+
+.lsys-ref-table {
+  width: 100%;
+  border-collapse: collapse;
+  td {
+    padding: 2px 0;
+    vertical-align: top;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+  td:first-child {
+    width: 44px;
+    white-space: nowrap;
+    padding-right: 6px;
+  }
+  tr:last-child td {
+    border-bottom: none;
+  }
+  code {
+    color: #fbbf24;
+    background: rgba(251, 191, 36, 0.12);
+    padding: 0 3px;
+    border-radius: 2px;
+    font-size: 10.5px;
+  }
+}
+
+.lsys-ref-notes {
+  margin: 0;
+  padding-left: 14px;
+  li {
+    margin-bottom: 3px;
+  }
+  code {
+    color: #fbbf24;
+    font-size: 10px;
+  }
+}
+
+.lsys-ref-example {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10px;
+  color: #94a3b8;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  code {
+    color: #86efac;
+    font-size: 10px;
+    word-break: break-all;
   }
 }
 </style>
