@@ -114,6 +114,12 @@
             <control-group title="Curve & Fill">
               <slider :disabled="!appState.roundness.enabled" :left-icon="appState.roundness.leftIcon" :right-icon="appState.roundness.rightIcon" :step="0.1" :min="-2" :max="2" label="Roundness" v-model.number="appState.roundness.value"></slider>
               <select-field label="Curve Type" v-model="appState.curve.selected" :options="appState.curve.options"></select-field>
+              <curve-reference
+                :selected-curve="appState.curve.selected"
+                :roundness="appState.roundness.value"
+                :fill-enabled="appState.fill.enabled"
+                @select="appState.curve.selected = $event"
+              />
               <toggle label="Fill" v-model="appState.fill.enabled"></toggle>
               <transition name="slide">
                 <div v-if="appState.fill.enabled">
@@ -307,6 +313,7 @@ import FormulaPlotter from './components/FormulaPlotter.vue';
 import PlaybackBar from './components/PlaybackBar.vue';
 import AlgorithmControls from './components/AlgorithmControls.vue';
 import ParameterGridControls from './components/ParameterGridControls.vue';
+import CurveReference from './components/CurveReference.vue';
 import helpStrings from './helpStrings.js';
 
 import {
@@ -362,6 +369,7 @@ export default {
     PlaybackBar,
     AlgorithmControls,
     ParameterGridControls,
+    CurveReference,
   },
   data() {
     return {
