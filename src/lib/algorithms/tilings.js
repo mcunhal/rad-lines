@@ -404,10 +404,10 @@ export function generateTilings(params) {
     };
   } else {
     rawShapes = generateTruchet(width, height, seed, cfg, safeguard);
-    const cols = Math.max(3, Math.min(28, Math.floor(Number(cfg.gridSize) || 8)));
-    const maxD = tilingType === 'multiscale-truchet' ? Math.max(1, Math.min(3, Math.floor(Number(cfg.subdivisions) || 2))) : 1;
+    const cols = Math.max(2, Math.floor(Number(cfg.gridSize) || 8));
+    const maxD = tilingType === 'multiscale-truchet' ? Math.max(1, Math.min(6, Math.floor(Number(cfg.subdivisions) || 2))) : 1;
     const pSplit = Number(cfg.splitProb) || 0.48;
-    const arcs = Math.max(1, Math.min(4, Math.floor(Number(cfg.concentricArcs) || 2)));
+    const arcs = Math.max(1, Math.min(12, Math.floor(Number(cfg.concentricArcs) || 2)));
     formulaSummary = {
       title: tilingType === 'diagonal-truchet' ? 'Diagonal Truchet Maze' : 'Multi-Scale Quadtree Truchet Arcs',
       symbolic: [

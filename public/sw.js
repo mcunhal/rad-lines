@@ -1,5 +1,5 @@
 // Rad Lines Studio Service Worker — enables Chrome PWA installation & offline support.
-const CACHE_NAME = 'rad-lines-studio-v1';
+const CACHE_NAME = 'rad-lines-studio-v2';
 const APP_SHELL = [
   './',
   './index.html',

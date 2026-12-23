@@ -585,6 +585,9 @@ export default {
   flex-shrink: 0;
   max-height: 44vh;
   overflow-y: auto;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .plotter-header {
@@ -946,6 +949,35 @@ export default {
 .xy-svg {
   height: 126px;
   width: auto;
+  max-width: 100%;
   display: block;
+}
+
+@media (max-width: 820px) {
+  .formula-plotter {
+    padding: 8px;
+    max-height: none;
+    overflow-y: visible;
+  }
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+  .formula-card-head {
+    flex-wrap: wrap;
+  }
+  .pretty-eq-line {
+    font-size: 13px;
+    ::v-deep .math-user {
+      white-space: normal;
+      word-break: break-word;
+    }
+  }
+  .xy-wrap {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .readout-hint {
+    margin-left: 0;
+  }
 }
 </style>

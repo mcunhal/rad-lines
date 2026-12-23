@@ -538,6 +538,9 @@
   flex-direction: column;
   padding: 8px 15px;
   background-image: linear-gradient(-180deg, #2F2F2F 0%, #424242 100%);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 
   .control-header {
     flex: 1;
@@ -547,6 +550,8 @@
     align-items: flex-end;
     justify-content: space-between;
     min-height: 24px;
+    min-width: 0;
+    max-width: 100%;
 
     a {
       padding: 2px 0 2px 15px;
@@ -589,6 +594,8 @@
 
   .control-text-input {
     flex: 1;
+    min-width: 0;
+    max-width: 100%;
     font-family: monaco, Consolas, Lucida Console, monospace;
     text-align: right;
     margin-top: 5px;
@@ -602,6 +609,8 @@
 
   .control-select-input {
     flex: 1;
+    min-width: 0;
+    max-width: 100%;
     font-family: monaco, Consolas, Lucida Console, monospace;
     text-align: right;
     margin-top: 5px;

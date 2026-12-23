@@ -172,8 +172,9 @@ export default {
       const physicalW = this.width * CM_TO_PX;
       const physicalH = this.height * CM_TO_PX;
       if (this.zoomMode === 'fit') {
-        const availW = Math.max(200, this.viewportWidth - 36);
-        const availH = Math.max(200, this.viewportHeight - 36);
+        const pad = this.viewportWidth <= 480 ? 20 : 36;
+        const availW = Math.max(120, this.viewportWidth - pad);
+        const availH = Math.max(140, this.viewportHeight - pad);
         const scale = Math.min(availW / Math.max(1, physicalW), availH / Math.max(1, physicalH));
         return {
           w: Math.max(80, Math.round(physicalW * scale)),

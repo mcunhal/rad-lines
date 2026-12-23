@@ -131,7 +131,7 @@ export const appState = {
     loop: true,
     stepMode: 'cumulative', // 'cumulative' | 'single'
     highlightLatest: true,
-    showFormulaPlots: true,
+    showFormulaPlots: typeof window === 'undefined' ? true : window.innerWidth > 820,
   },
   curve: {
     selected: currentStateFromQuery.cv || 'curveCardinalClosed',

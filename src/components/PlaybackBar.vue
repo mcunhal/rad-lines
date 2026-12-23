@@ -189,6 +189,9 @@ export default {
   gap: 8px;
   flex-shrink: 0;
   font-size: 12px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .bar-group {
@@ -196,6 +199,7 @@ export default {
   flex-wrap: wrap;
   align-items: center;
   gap: 5px;
+  max-width: 100%;
 }
 
 .tb-btn {

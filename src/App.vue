@@ -19,14 +19,6 @@
               />
             </control-group>
 
-            <!-- 1D / 2D Discrete Parameter Search Grid -->
-            <control-group title="Parameter Grid (1D / 2D)">
-              <parameter-grid-controls
-                :algorithm="appState.algorithm"
-                :grid="appState.parameterGrid"
-              />
-            </control-group>
-
             <!-- Shape & Formulas (contextual per algorithm) -->
             <control-group v-if="showShapeSection" :title="shapeSectionTitle" :default-open="true">
               <template v-if="appState.algorithm === 'rad-lines'">
@@ -89,6 +81,14 @@
                   </div>
                 </transition>
               </template>
+            </control-group>
+
+            <!-- 1D / 2D Discrete Parameter Search Grid -->
+            <control-group title="Parameter Grid (1D / 2D)">
+              <parameter-grid-controls
+                :algorithm="appState.algorithm"
+                :grid="appState.parameterGrid"
+              />
             </control-group>
 
             <!-- Multi-Pen & Plotter Layers -->
@@ -405,8 +405,8 @@ export default {
       // Viewport & Zoom state
       zoomMode: 'fit', // 'fit' | 'manual'
       zoomScale: 1,
-      viewportWidth: 800,
-      viewportHeight: 600,
+      viewportWidth: typeof window !== 'undefined' ? Math.min(800, window.innerWidth) : 800,
+      viewportHeight: typeof window !== 'undefined' ? Math.min(600, Math.round(window.innerHeight * 0.5)) : 600,
       resizeObserver: null,
 
       // Animation export state
@@ -775,8 +775,13 @@ export default {
     updateViewportSize() {
       const el = this.$refs.paperViewport;
       if (!el) return;
-      this.viewportWidth = el.clientWidth || 800;
-      this.viewportHeight = el.clientHeight || 600;
+      const winW = typeof window !== 'undefined' ? window.innerWidth : 800;
+      const winH = typeof window !== 'undefined' ? window.innerHeight : 600;
+      const isMobile = winW <= 820;
+      const rawW = el.clientWidth || winW;
+      const rawH = el.clientHeight || Math.round(winH * 0.5);
+      this.viewportWidth = isMobile ? Math.min(rawW, winW) : rawW;
+      this.viewportHeight = isMobile ? Math.min(rawH, Math.round(winH * 0.55)) : rawH;
     },
     onKeyDown(e) {
       const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
@@ -1168,21 +1173,57 @@ export default {
 
 @media (max-width: 820px) {
   .main-wrapper {
+    width: 100%;
+    max-width: 100vw;
     height: auto;
-    overflow: visible;
+    min-height: 100vh;
+    overflow-x: hidden;
+    overflow-y: visible;
   }
   .nav-more {
     display: none;
   }
   .page {
     flex-direction: column-reverse;
+    width: 100%;
+    max-width: 100%;
   }
   .sidebar {
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
     flex: none;
+    border-right: none;
+    border-top: 1px solid #1a1a1a;
+  }
+  .controls-wrapper {
+    overflow-y: visible;
+    overflow-x: hidden;
+    flex: none;
+    max-width: 100%;
+  }
+  .controls {
+    max-width: 100%;
+    overflow-x: hidden;
   }
   .workspace {
-    min-height: 60vh;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: auto;
+    flex: none;
+  }
+  .paper {
+    width: 100%;
+    max-width: 100%;
+    min-height: 220px;
+    max-height: 55vh;
+    padding: 8px;
+    flex: none;
+  }
+  .footer-bar {
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .shortcuts-hint {
     display: none;
